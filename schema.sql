@@ -1,0 +1,56 @@
+-- 센터 판매현황 D1 스키마
+CREATE TABLE IF NOT EXISTS centers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  login TEXT NOT NULL UNIQUE,
+  pw_hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  name TEXT NOT NULL,
+  brand TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT '',
+  contact TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',   -- open(본사가 만든 빈 자리) | pending | active | stopped
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token TEXT PRIMARY KEY,
+  center_id INTEGER NOT NULL,               -- 0 = 본사 관리자
+  expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS products (
+  center_id INTEGER NOT NULL,
+  code TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  img TEXT NOT NULL DEFAULT '',
+  pkg REAL NOT NULL DEFAULT 0,
+  comp REAL NOT NULL DEFAULT 0,
+  work REAL NOT NULL DEFAULT 0,
+  pay REAL NOT NULL DEFAULT 0,
+  supply REAL NOT NULL DEFAULT 0,
+  settle REAL NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (center_id, code)
+);
+CREATE TABLE IF NOT EXISTS uploads (
+  center_id INTEGER NOT NULL,
+  ym TEXT NOT NULL,                         -- YYYY-MM
+  filename TEXT NOT NULL DEFAULT '',
+  items INTEGER NOT NULL DEFAULT 0,
+  qty REAL NOT NULL DEFAULT 0,
+  uploaded_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (center_id, ym)
+);
+CREATE TABLE IF NOT EXISTS sales (
+  center_id INTEGER NOT NULL,
+  ym TEXT NOT NULL,
+  code TEXT NOT NULL,
+  qty REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (center_id, ym, code)
+);
+CREATE TABLE IF NOT EXISTS images (
+  code TEXT PRIMARY KEY,
+  url TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
