@@ -243,7 +243,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
     <a href="#centers" data-v="centers" class="adm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21V8l9-5 9 5v13M9 21v-6h6v6"/></svg><span>센터관리</span><b class="badge hidden" id="pendN"></b></a>
     <a href="#settings" data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>설정</span></a>
   </nav>
-  <div class="who"><div class="chip"><b id="chipI">센</b><span id="chipN">센터</span></div><select id="viewAs" class="adm0 hidden" aria-label="센터 시점으로 보기" style="max-width:190px"></select><button class="btn sm" id="logout">로그아웃</button></div>
+  <div class="who"><div class="chip"><b id="chipI">센</b><span id="chipN">센터</span></div><button class="btn sm" id="logout">로그아웃</button></div>
 </div></header>
 
 <main>
@@ -778,13 +778,14 @@ function renderCenters() {
   const st = { pending: '<span class="pill warn">센터 지정 대기</span>', active: '<span class="pill info">사용 중</span>', stopped: '<span class="pill">중지</span>' };
   const list = D.centers.slice().sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
   $('#ctbl').innerHTML = (list.length ? `<table><thead><tr><th>상태</th><th>브랜드</th><th>분류</th><th>센터명</th><th>아이디</th><th>가입일</th><th>상품</th><th>등록한 달</th><th></th></tr></thead><tbody>${list.map(c => `<tr>
-    <td>${st[c.status] || esc(c.status)}</td><td>${c.status === 'pending' ? '<span class="muted">미지정</span>' : esc(c.brand)}</td><td>${c.status === 'pending' ? '<span class="muted">미지정</span>' : esc(c.category)}</td><td><b>${esc(c.name)}</b>${c.status === 'pending' ? ' <span class="hint">(가입 때 쓴 이름)</span>' : ''}</td><td>${esc(c.login)}</td><td>${esc(String(c.created_at).slice(0, 10))}</td>
+    <td>${st[c.status] || esc(c.status)}</td><td>${c.status === 'pending' ? '<span class="muted">미지정</span>' : esc(c.brand)}</td><td>${c.status === 'pending' ? '<span class="muted">미지정</span>' : esc(c.category)}</td><td><b>${esc(c.name)}</b>${c.status === 'pending' ? ' <span class="hint">(가입 때 쓴 이름)</span>' : ''}</td><td>${esc(c.login)}${c.status === 'active' ? ` <button class="btn sm" data-ca="as" data-id="${c.id}" title="이 센터가 로그인했을 때 보는 화면">센터 시점으로 보기</button>` : ''}</td><td>${esc(String(c.created_at).slice(0, 10))}</td>
     <td>${won(D.products.filter(p => p.center_id === c.id).length)}</td><td>${won(D.uploads.filter(u => u.center_id === c.id).length)}</td>
     <td><div class="bar" style="justify-content:center;gap:6px">${c.status === 'pending' ? `<button class="btn sm pri" data-ca="assign" data-id="${c.id}">센터 지정·승인</button>` : c.status !== 'active' ? `<button class="btn sm pri" data-ca="approve" data-id="${c.id}">다시 사용</button>` : `<button class="btn sm" data-ca="stop" data-id="${c.id}">중지</button>`}${c.status === 'pending' ? '' : `<button class="btn sm" data-ca="edit" data-id="${c.id}">센터 변경</button>`}<button class="btn sm" data-ca="pw" data-id="${c.id}">비밀번호 초기화</button><button class="btn sm dan" data-ca="del" data-id="${c.id}">삭제</button></div></td></tr>`).join('')}</tbody></table>` : '<div class="empty"><strong>아직 가입한 센터가 없습니다</strong>센터가 로그인 화면의 "센터 가입"으로 가입하면 여기에 보여요.</div>');
   const pn = D.centers.filter(c => c.status === 'pending').length; $('#pendN').textContent = pn; $('#pendN').classList.toggle('hidden', !pn);
 }
 $('#ctbl').onclick = async e => {
   const b = e.target.closest('[data-ca]'); if (!b) return; const c = CEN[b.dataset.id], a = b.dataset.ca;
+  if (a === 'as') { viewAs(c.id); return; }
   try {
     if (a === 'approve') await api('centers/' + c.id, 'PATCH', { status: 'active' });
     if (a === 'stop') { if (!await ask('센터 중지', `${c.name} 센터의 로그인을 막을까요? 자료는 그대로 남아요.`, '중지')) return; await api('centers/' + c.id, 'PATCH', { status: 'stopped' }); }
@@ -849,15 +850,12 @@ function renderAll() {
   $('#chipN').textContent = nm; $('#chipI').textContent = ADM() ? '본' : (nm || '센').slice(0, 1);
   for (const el of document.querySelectorAll('.adm')) el.classList.toggle('hidden', !ADM());
   for (const el of document.querySelectorAll('.cen')) el.classList.toggle('hidden', !!ui.viewAs);
-  const va = $('#viewAs'); va.classList.toggle('hidden', !ME.admin);
-  if (ME.admin) { const cs = D.centers.filter(c => c.status === 'active' || c.status === 'stopped');
-    va.innerHTML = `<option value="">센터 시점으로 보기…</option>` + cs.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join(''); va.value = ui.viewAs ? String(ui.viewAs) : ''; }
   $('#asBar').classList.toggle('hidden', !ui.viewAs);
   if (ui.viewAs) $('#asTxt').innerHTML = `<b>${esc(CEN[ui.viewAs]?.name)}</b> 센터 시점으로 보는 중입니다. 이 센터가 로그인했을 때와 똑같은 화면이에요.`;
   renderSales(); renderProducts(); renderUpload(); renderCenters(); renderSettings(); route();
 }
-$('#viewAs').onchange = e => { ui.viewAs = +e.target.value || 0; ui.year = ''; ui.from = ui.to = ''; ui.focus = ''; ui.page = ui.ppage = 1; ui.recent = null; if (ui.viewAs && location.hash === '#centers') location.hash = '#sales'; build(); renderAll(); };
-$('#asBack').onclick = () => { ui.viewAs = 0; ui.year = ''; ui.from = ui.to = ''; build(); renderAll(); };
+function viewAs(id) { ui.viewAs = +id || 0; ui.year = ''; ui.from = ui.to = ''; ui.focus = ''; ui.page = ui.ppage = 1; ui.recent = null; if (ui.viewAs) location.hash = '#sales'; build(); renderAll(); window.scrollTo(0, 0); }
+$('#asBack').onclick = () => { viewAs(0); location.hash = '#centers'; };
 window.addEventListener('hashchange', () => { if (ME) route(); });
 let rzT; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (ME && !$('#v-sales').classList.contains('hidden')) renderSales(); }, 150); });
 async function boot() {
