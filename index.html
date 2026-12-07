@@ -213,16 +213,22 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
       <div id="lMsg"></div>
       <button class="btn pri">로그인</button>
     </form>
+    <form id="adminF" class="hidden">
+      <div class="msg good">처음 접속이에요. 본사 관리자 계정을 먼저 만들어주세요. 한 번만 만들 수 있어요.</div>
+      <div class="field"><label for="aId">관리자 아이디</label><input type="text" id="aId" autocomplete="username" placeholder="영문·숫자 4자 이상" required></div>
+      <div class="field"><label for="aPw">비밀번호</label><input type="password" id="aPw" autocomplete="new-password" placeholder="8자 이상" required style="height:40px;border:1px solid var(--line);background:var(--panel);padding:0 11px;font-size:15px"></div>
+      <div id="aMsg"></div>
+      <button class="btn pri">관리자 계정 만들기</button>
+    </form>
     <form id="signF" class="hidden">
       <div class="form">
-        <div class="field full"><label for="gCenter">가입할 센터 *</label><select id="gCenter" required></select><span class="hint" id="gCHint">본사가 열어 둔 센터 중에서 고릅니다.</span></div>
-        <div class="field full"><label for="gContact">담당자 연락처</label><input type="text" id="gContact" placeholder="이름, 전화번호"></div>
+        <div class="field full"><label for="gName">이름 (센터명) *</label><input type="text" id="gName" placeholder="예: 과자답례 - 나무1" required></div>
         <div class="field"><label for="gId">아이디 *</label><input type="text" id="gId" autocomplete="username" placeholder="영문·숫자 4자 이상" required></div>
         <div class="field"><label for="gPw">비밀번호 *</label><input type="password" id="gPw" autocomplete="new-password" placeholder="8자 이상" required style="height:40px;border:1px solid var(--line);background:var(--panel);padding:0 11px;font-size:15px"></div>
       </div>
       <div id="gMsg"></div>
       <button class="btn pri">가입 신청</button>
-      <p class="hint" style="margin:0">가입 신청 후 본사가 승인하면 로그인할 수 있어요.</p>
+      <p class="hint" style="margin:0">가입하면 본사가 센터를 지정해주고, 그 뒤에 로그인할 수 있어요.</p>
     </form>
   </div>
 </section>
@@ -303,7 +309,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
 
 <!-- 센터관리 -->
 <section id="v-centers" class="hidden">
-  <div class="card"><div class="card-h"><h2>센터관리</h2><span class="hint">센터를 만들어 두면 센터가 골라서 가입 신청하고, 승인해야 로그인할 수 있어요.</span></div>
+  <div class="card"><div class="card-h"><h2>센터관리</h2><span class="hint">센터가 가입하면 "센터 지정·승인"으로 어느 센터인지 정해주세요. 그래야 로그인할 수 있어요.</span></div>
   <div class="tw" id="ctbl"></div></div>
 </section>
 
@@ -368,6 +374,8 @@ let D = null;        // 서버 원본
 let ME = null;       // 로그인한 사람
 let S = { settings: { rate: 5, aov: 30000 }, products: {}, sales: {}, images: {} };   // 현재 범위로 만든 화면용 데이터
 let CEN = {};
+const PRESET = [['위플기프트', '선물', ['과자선물 - 나무1', '과자선물 - 나무2']],
+  ['위플기프트', '답례', ['과자답례 - 지메1', '과자답례 - 지메2', '과자답례 - 나무1', '과자답례 - 나무2', '과자답례 - 나무3', '과자답례 - 나무4', '과자답례 - 사닥1', '과자답례 - 사닥2', '과자답례 - 슈가', '과자답례 - 판다', '행사답례 - 나무1', '행사답례 - 지메1', '셀프포장 - P1']]];
 const ADM = () => ME.admin && !ui.viewAs;        // id -> 센터
 let ui = { unit: 'month', from: '', to: '', focus: '', q: '', page: 1, pq: '', pf: 'all', ppage: 1, sort: { k: 'settle', d: -1 }, psort: { k: 'code', d: 1 }, metric: 'settle', viewAs: 0, scope: { t: 'center', v: localStorage.getItem('cs.center') || '' }, year: '', recent: null };
 
@@ -382,21 +390,23 @@ async function api(path, method = 'GET', body) {
 }
 
 /* ---------- 로그인 ---------- */
-function showAuth() { $('#auth').classList.remove('hidden'); $('#app').classList.add('hidden'); }
-$('#authSeg').onclick = e => { const a = e.target.closest('button')?.dataset.a; if (!a) return; if (a === 'signup') loadOpen(); for (const b of $('#authSeg').children) b.classList.toggle('on', b.dataset.a === a); $('#loginF').classList.toggle('hidden', a !== 'login'); $('#signF').classList.toggle('hidden', a !== 'signup'); };
-async function loadOpen() {
-  try { const r = await api('signup-options'); const g = {};
-    for (const c of r.centers) (g[(c.brand || '미분류') + ' > ' + (c.category || '미분류')] ||= []).push(c);
-    $('#gCenter').innerHTML = r.centers.length ? '<option value="">센터를 고르세요</option>' + Object.entries(g).map(([k, l]) => `<optgroup label="${esc(k)}">${l.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</optgroup>`).join('') : '<option value="">가입할 수 있는 센터가 없습니다</option>';
-    $('#gCHint').textContent = r.centers.length ? '본사가 열어 둔 센터 중에서 고릅니다. 목록에 없으면 본사에 문의해주세요.' : '본사가 센터관리에서 센터를 먼저 만들어야 가입할 수 있어요.';
-  } catch (e) {}
+function showAuth() { $('#auth').classList.remove('hidden'); $('#app').classList.add('hidden'); showAuthMode(); }
+$('#authSeg').onclick = e => { const a = e.target.closest('button')?.dataset.a; if (!a) return; for (const b of $('#authSeg').children) b.classList.toggle('on', b.dataset.a === a); $('#loginF').classList.toggle('hidden', a !== 'login'); $('#signF').classList.toggle('hidden', a !== 'signup'); };
+async function showAuthMode() {
+  let need = false; try { need = (await api('setup')).needAdmin; } catch (e) {}
+  $('#authSeg').classList.toggle('hidden', need); $('#adminF').classList.toggle('hidden', !need);
+  if (need) { $('#loginF').classList.add('hidden'); $('#signF').classList.add('hidden'); }
+  else if ($('#signF').classList.contains('hidden')) $('#loginF').classList.remove('hidden');
 }
+$('#adminF').onsubmit = async e => { e.preventDefault(); const m = $('#aMsg'); m.innerHTML = '';
+  try { await api('admin-setup', 'POST', { login: $('#aId').value, pw: $('#aPw').value }); $('#aPw').value = ''; await boot(); }
+  catch (err) { m.innerHTML = `<div class="msg bad">${esc(err.message)}</div>`; } };
 $('#loginF').onsubmit = async e => { e.preventDefault(); const m = $('#lMsg'); m.innerHTML = '';
   try { await api('login', 'POST', { login: $('#lId').value, pw: $('#lPw').value }); $('#lPw').value = ''; await boot(); }
   catch (err) { m.innerHTML = `<div class="msg bad">${esc(err.message)}</div>`; } };
 $('#signF').onsubmit = async e => { e.preventDefault(); const m = $('#gMsg'); m.innerHTML = '';
-  try { await api('signup', 'POST', { center_id: +$('#gCenter').value, contact: $('#gContact').value, login: $('#gId').value, pw: $('#gPw').value });
-    m.innerHTML = '<div class="msg good">가입 신청이 접수됐어요. 본사에서 승인하면 이 아이디로 로그인할 수 있습니다.</div>'; $('#signF').reset(); loadOpen(); }
+  try { await api('signup', 'POST', { name: $('#gName').value, login: $('#gId').value, pw: $('#gPw').value });
+    m.innerHTML = '<div class="msg good">가입됐어요. 본사에서 센터를 지정해주면 이 아이디로 로그인할 수 있습니다.</div>'; $('#signF').reset(); }
   catch (err) { m.innerHTML = `<div class="msg bad">${esc(err.message)}</div>`; } };
 $('#logout').onclick = async () => { try { await api('logout', 'POST'); } catch (e) {} location.hash = ''; showAuth(); };
 
@@ -429,14 +439,15 @@ function renderScope() {
   if (!ADM() || !['sales', 'products', 'upload'].includes(v)) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   const act = D.centers.filter(c => c.status === 'active' || c.status === 'stopped'), tree = {};
-  for (const c of act) ((tree[c.brand || '미분류'] ||= {})[c.category || '미분류'] ||= []).push(c);
+  for (const [br, ca, ns] of PRESET) for (const n of ns) ((tree[br] ||= {})[ca] ||= []).push({ name: n, id: 0 });
+  for (const c of act) { const l = ((tree[c.brand || '미분류'] ||= {})[c.category || '미분류'] ||= []), i = l.findIndex(x => !x.id && x.name === c.name); if (i >= 0) l[i] = c; else l.push(c); }
   const s = ui.scope, on = (t, v) => s.t === t && String(s.v) === String(v) ? 'on' : '';
   const cur = scopeCenter();
   el.innerHTML = `<div class="scope-top"><b>센터 선택</b>${cur ? `<span class="pill info">${esc(CEN[cur]?.brand)} > ${esc(CEN[cur]?.category)} > ${esc(CEN[cur]?.name)}</span>` : '<span class="pill warn">센터를 골라주세요</span>'}<span class="hint">센터 이름을 누르면 그 센터의 자료만 보여요.</span></div>
-  ${act.length ? `<div class="tree">${Object.entries(tree).map(([b, cats]) => Object.entries(cats).map(([c, list], i) => `
+  ${Object.keys(tree).length ? `<div class="tree">${Object.entries(tree).map(([b, cats]) => Object.entries(cats).map(([c, list], i) => `
     ${i === 0 ? `<div class="tb" style="grid-row:span ${Object.keys(cats).length}">${esc(b)}</div>` : ''}
     <div class="tc">${esc(c)}</div>
-    <div class="tn">${list.map(x => `<button class="pick ${on('center', x.id)}" data-t="center" data-v="${x.id}">${esc(x.name)}${x.status === 'stopped' ? ' <small>중지</small>' : ''}</button>`).join('')}</div>`).join('')).join('')}</div>` : '<div class="card-b hint">아직 사용 중인 센터가 없습니다. 센터관리에서 센터를 만들고 가입 신청을 승인해주세요.</div>'}`;
+    <div class="tn">${list.map(x => !x.id ? `<span class="pick" style="color:var(--sub);cursor:default" title="아직 이 센터로 지정된 계정이 없어요">${esc(x.name)} <small>미가입</small></span>` : `<button class="pick ${on('center', x.id)}" data-t="center" data-v="${x.id}">${esc(x.name)}${x.status === 'stopped' ? ' <small>중지</small>' : ''}</button>`).join('')}</div>`).join('')).join('')}</div>` : '<div class="card-b hint">아직 사용 중인 센터가 없습니다. 센터관리에서 센터를 만들고 가입 신청을 승인해주세요.</div>'}`;
 }
 $('#scope').onclick = e => { const b = e.target.closest('.pick'); if (!b) return; ui.scope = { t: b.dataset.t, v: b.dataset.v }; localStorage.setItem('cs.center', b.dataset.v); ui.year = ''; ui.focus = ''; ui.from = ui.to = ''; ui.page = ui.ppage = 1; ui.recent = null; build(); renderAll(); };
 
@@ -764,29 +775,34 @@ $('#askB').style.whiteSpace = 'pre-line';
 /* ---------- 센터관리 (본사) ---------- */
 function renderCenters() {
   if (!ME.admin) return;
-  const st = { open: '<span class="pill">가입 전</span>', pending: '<span class="pill warn">승인 대기</span>', active: '<span class="pill info">사용 중</span>', stopped: '<span class="pill">중지</span>' };
+  const st = { pending: '<span class="pill warn">센터 지정 대기</span>', active: '<span class="pill info">사용 중</span>', stopped: '<span class="pill">중지</span>' };
   const list = D.centers.slice().sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
-  const add = `<form id="addC" class="card-b bar" style="border-bottom:1px solid var(--line)"><b>센터 만들기</b><input type="text" id="aB" list="aBl" value="위플기프트" placeholder="브랜드" style="width:140px"><datalist id="aBl"><option value="위플기프트"><option value="위플플라워"></datalist><input type="text" id="aC" list="aCl" value="답례" placeholder="분류" style="width:110px"><datalist id="aCl"><option value="선물"><option value="답례"><option value="플라워"></datalist><input type="text" id="aN" placeholder="센터명 (예: 과자답례 - 나무1)" class="grow" style="max-width:320px" required><button class="btn pri">+ 추가</button><span class="hint">여기서 만든 센터만 가입 화면 목록에 보이고, 센터가 골라서 가입 신청합니다.</span></form>`;
-  $('#ctbl').innerHTML = add + (list.length ? `<table><thead><tr><th>상태</th><th>브랜드</th><th>분류</th><th>센터명</th><th>아이디</th><th>연락처</th><th>가입일</th><th>상품</th><th>등록한 달</th><th></th></tr></thead><tbody>${list.map(c => `<tr>
-    <td>${st[c.status] || esc(c.status)}</td><td>${esc(c.brand)}</td><td>${esc(c.category)}</td><td><b>${esc(c.name)}</b></td><td>${c.status === 'open' ? '<span class="muted">–</span>' : esc(c.login)}</td><td>${esc(c.contact)}</td><td>${esc(String(c.created_at).slice(0, 10))}</td>
+  $('#ctbl').innerHTML = (list.length ? `<table><thead><tr><th>상태</th><th>브랜드</th><th>분류</th><th>센터명</th><th>아이디</th><th>가입일</th><th>상품</th><th>등록한 달</th><th></th></tr></thead><tbody>${list.map(c => `<tr>
+    <td>${st[c.status] || esc(c.status)}</td><td>${c.status === 'pending' ? '<span class="muted">미지정</span>' : esc(c.brand)}</td><td>${c.status === 'pending' ? '<span class="muted">미지정</span>' : esc(c.category)}</td><td><b>${esc(c.name)}</b>${c.status === 'pending' ? ' <span class="hint">(가입 때 쓴 이름)</span>' : ''}</td><td>${esc(c.login)}</td><td>${esc(String(c.created_at).slice(0, 10))}</td>
     <td>${won(D.products.filter(p => p.center_id === c.id).length)}</td><td>${won(D.uploads.filter(u => u.center_id === c.id).length)}</td>
-    <td><div class="bar" style="justify-content:center;gap:6px">${c.status === 'open' ? '' : c.status !== 'active' ? `<button class="btn sm pri" data-ca="approve" data-id="${c.id}">${c.status === 'pending' ? '승인' : '다시 사용'}</button>` : `<button class="btn sm" data-ca="stop" data-id="${c.id}">중지</button>`}<button class="btn sm" data-ca="edit" data-id="${c.id}">수정</button>${c.status === 'open' ? '' : `<button class="btn sm" data-ca="pw" data-id="${c.id}">비밀번호 초기화</button>`}<button class="btn sm dan" data-ca="del" data-id="${c.id}">삭제</button></div></td></tr>`).join('')}</tbody></table>` : '<div class="empty"><strong>아직 만든 센터가 없습니다</strong>위에서 브랜드·분류·센터명을 넣고 추가하면 센터가 가입할 때 고를 수 있어요.</div>');
+    <td><div class="bar" style="justify-content:center;gap:6px">${c.status === 'pending' ? `<button class="btn sm pri" data-ca="assign" data-id="${c.id}">센터 지정·승인</button>` : c.status !== 'active' ? `<button class="btn sm pri" data-ca="approve" data-id="${c.id}">다시 사용</button>` : `<button class="btn sm" data-ca="stop" data-id="${c.id}">중지</button>`}${c.status === 'pending' ? '' : `<button class="btn sm" data-ca="edit" data-id="${c.id}">센터 변경</button>`}<button class="btn sm" data-ca="pw" data-id="${c.id}">비밀번호 초기화</button><button class="btn sm dan" data-ca="del" data-id="${c.id}">삭제</button></div></td></tr>`).join('')}</tbody></table>` : '<div class="empty"><strong>아직 가입한 센터가 없습니다</strong>센터가 로그인 화면의 "센터 가입"으로 가입하면 여기에 보여요.</div>');
   const pn = D.centers.filter(c => c.status === 'pending').length; $('#pendN').textContent = pn; $('#pendN').classList.toggle('hidden', !pn);
 }
-$('#ctbl').onsubmit = async e => { e.preventDefault(); if (e.target.id !== 'addC') return;
-  try { await api('centers', 'POST', { brand: $('#aB').value, category: $('#aC').value, name: $('#aN').value }); await reload(); renderAll(); toast('센터를 만들었습니다. 이제 가입 화면에서 고를 수 있어요.'); } catch (err) { toast(err.message); } };
 $('#ctbl').onclick = async e => {
   const b = e.target.closest('[data-ca]'); if (!b) return; const c = CEN[b.dataset.id], a = b.dataset.ca;
   try {
     if (a === 'approve') await api('centers/' + c.id, 'PATCH', { status: 'active' });
     if (a === 'stop') { if (!await ask('센터 중지', `${c.name} 센터의 로그인을 막을까요? 자료는 그대로 남아요.`, '중지')) return; await api('centers/' + c.id, 'PATCH', { status: 'stopped' }); }
-    if (a === 'edit') { const v = await form3(c); if (!v) return; await api('centers/' + c.id, 'PATCH', v); }
+    if (a === 'edit' || a === 'assign') { const v = await form3(c, a === 'assign'); if (!v) return; if (!v.brand || !v.category || !v.name) { toast('브랜드·분류·센터명을 모두 넣어주세요.'); return; } if (a === 'assign') v.status = 'active'; await api('centers/' + c.id, 'PATCH', v); }
     if (a === 'pw') { const pw = 'wp' + Math.random().toString(36).slice(2, 8) + Math.floor(Math.random() * 90 + 10); if (!await ask('비밀번호 초기화', `${c.name} 비밀번호를 아래 임시 비밀번호로 바꿀까요?\n\n${pw}\n\n바꾼 뒤 센터에 알려주시고, 센터는 설정에서 새 비밀번호로 바꾸면 돼요.`, '바꾸기')) return; await api('centers/' + c.id, 'PATCH', { pw }); try { await navigator.clipboard.writeText(pw); } catch (err) {} }
     if (a === 'del') { if (!await ask('센터 삭제', `${c.name} 센터와 그 센터의 상품·판매 자료를 모두 지웁니다. 되돌릴 수 없어요.`, '모두 삭제')) return; await api('centers/' + c.id, 'DELETE'); }
     await reload(); renderAll(); toast('반영했습니다.');
   } catch (err) { toast(err.message); }
 };
-function form3(c) { return new Promise(r => { const d = $('#ask'); $('#askT').textContent = '센터 정보 수정'; $('#askB').innerHTML = `<div class="form"><div class="field"><label>브랜드</label><input type="text" id="eB" value="${esc(c.brand)}"></div><div class="field"><label>분류</label><input type="text" id="eC" value="${esc(c.category)}"></div><div class="field full"><label>센터명</label><input type="text" id="eN" value="${esc(c.name)}"></div><div class="field full"><label>연락처</label><input type="text" id="eT" value="${esc(c.contact)}"></div></div>`; $('#askY').textContent = '저장'; d.returnValue = ''; d.onclose = () => r(d.returnValue === 'yes' ? { brand: $('#eB').value, category: $('#eC').value, name: $('#eN').value, contact: $('#eT').value } : null); d.showModal(); }); }
+function form3(c, assign) { return new Promise(r => { const d = $('#ask'), taken = new Set(D.centers.filter(x => x.status !== 'pending' && x.id !== c.id).map(x => x.brand + '|' + x.category + '|' + x.name));
+  $('#askT').textContent = assign ? `센터 지정 · ${c.login}` : `센터 변경 · ${c.login}`;
+  $('#askB').innerHTML = `<div class="form">${assign ? `<p class="hint full" style="margin:0">가입할 때 쓴 이름: <b>${esc(c.name)}</b> · 저장하면 바로 로그인할 수 있어요.</p>` : ''}
+    <div class="field full"><label>센터</label><select id="eP"><option value="">직접 입력…</option>${PRESET.map(([br, ca, ns]) => `<optgroup label="${esc(br + ' > ' + ca)}">${ns.map(n => { const k = br + '|' + ca + '|' + n; return `<option value="${esc(k)}" ${taken.has(k) ? 'disabled' : ''}>${esc(n)}${taken.has(k) ? ' (이미 지정됨)' : ''}</option>`; }).join('')}</optgroup>`).join('')}</select></div>
+    <div class="field"><label>브랜드</label><input type="text" id="eB" list="eBl" value="${esc(c.status === 'pending' ? '위플기프트' : c.brand)}"><datalist id="eBl"><option value="위플기프트"><option value="위플플라워"></datalist></div><div class="field"><label>분류</label><input type="text" id="eC" list="eCl" value="${esc(c.status === 'pending' ? '' : c.category)}" placeholder="선물 / 답례 / 플라워"><datalist id="eCl"><option value="선물"><option value="답례"><option value="플라워"></datalist></div><div class="field full"><label>센터명</label><input type="text" id="eN" value="${esc(c.name)}"></div></div>`;
+  const cur = c.brand + '|' + c.category + '|' + c.name, match = PRESET.some(([br, ca, ns]) => ns.some(n => br + '|' + ca + '|' + n === cur)); if (match) $('#eP').value = cur;
+  else { const g = norm(c.name).replace(/-/g, ''); for (const [br, ca, ns] of PRESET) for (const n of ns) { const k = br + '|' + ca + '|' + n; if (norm(n).replace(/-/g, '') === g && !taken.has(k)) $('#eP').value = k; } }
+  const fill = () => { const v = $('#eP').value; if (!v) return; const [br, ca, n] = v.split('|'); $('#eB').value = br; $('#eC').value = ca; $('#eN').value = n; }; fill(); $('#eP').onchange = fill;
+  $('#askY').textContent = assign ? '지정하고 승인' : '저장'; d.returnValue = ''; d.onclose = () => r(d.returnValue === 'yes' ? { brand: $('#eB').value.trim(), category: $('#eC').value.trim(), name: $('#eN').value.trim() } : null); d.showModal(); }); }
 
 /* ---------- 설정 ---------- */
 function renderSettings() {
@@ -832,7 +848,7 @@ function renderAll() {
   const nm = ui.viewAs ? CEN[ui.viewAs]?.name || '' : ME.admin ? '본사 관리자' : ME.name;
   $('#chipN').textContent = nm; $('#chipI').textContent = ADM() ? '본' : (nm || '센').slice(0, 1);
   for (const el of document.querySelectorAll('.adm')) el.classList.toggle('hidden', !ADM());
-  for (const el of document.querySelectorAll('.cen')) el.classList.toggle('hidden', ME.admin);
+  for (const el of document.querySelectorAll('.cen')) el.classList.toggle('hidden', !!ui.viewAs);
   const va = $('#viewAs'); va.classList.toggle('hidden', !ME.admin);
   if (ME.admin) { const cs = D.centers.filter(c => c.status === 'active' || c.status === 'stopped');
     va.innerHTML = `<option value="">센터 시점으로 보기…</option>` + cs.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join(''); va.value = ui.viewAs ? String(ui.viewAs) : ''; }

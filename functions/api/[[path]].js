@@ -1,5 +1,5 @@
 // 센터 판매현황 API (Cloudflare Pages Functions + D1)
-// 바인딩: DB (D1). 환경변수(Secret): ADMIN_PASSWORD (본사 관리자 로그인 'admin'의 비밀번호)
+// 바인딩: DB (D1). 본사 관리자 계정은 처음 접속할 때 화면에서 만들고 settings 표에 저장됩니다.
 
 const enc = new TextEncoder();
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
@@ -45,32 +45,40 @@ export async function onRequest(ctx) {
   if (m !== 'GET' && m !== 'DELETE') { try { body = await req.json(); } catch (e) { body = {}; } }
   try {
     /* ---------- 인증 ---------- */
-    if (path === 'signup-options' && m === 'GET') {
-      const r = await env.DB.prepare("SELECT id, name, brand, category FROM centers WHERE status = 'open' ORDER BY brand, category, name").all();
-      return json({ centers: r.results });
+    const setting = k => env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(k).first().then(r => r ? r.value : null);
+    const adminLogin = await setting('admin_login');
+    if (path === 'setup' && m === 'GET') return json({ needAdmin: !adminLogin });
+    if (path === 'admin-setup' && m === 'POST') {
+      if (adminLogin) return err('관리자 계정이 이미 있습니다.', 403);
+      const login = str(body.login, 40).toLowerCase(), pw = String(body.pw || '');
+      if (!/^[a-z0-9_.-]{4,40}$/.test(login)) return err('아이디는 영문 소문자·숫자 4자 이상으로 정해주세요.');
+      if (pw.length < 8) return err('비밀번호는 8자 이상으로 정해주세요.');
+      if (await env.DB.prepare('SELECT 1 FROM centers WHERE login = ?').bind(login).first()) return err('센터가 이미 쓰는 아이디입니다.');
+      const salt = rand(16), st = env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING');
+      await env.DB.batch([st.bind('admin_login', login), st.bind('admin_salt', salt), st.bind('admin_hash', await hashPw(pw, salt))]);
+      return json({ ok: true }, 200, { 'set-cookie': await newSession(env, 0) });
     }
     if (path === 'signup' && m === 'POST') {
-      const login = str(body.login, 40).toLowerCase(), pw = String(body.pw || ''), cid = parseInt(body.center_id, 10);
+      const login = str(body.login, 40).toLowerCase(), pw = String(body.pw || ''), name = str(body.name, 80);
       if (!/^[a-z0-9_.-]{4,40}$/.test(login)) return err('아이디는 영문 소문자·숫자 4자 이상으로 정해주세요.');
-      if (login === 'admin') return err('사용할 수 없는 아이디입니다.');
+      if (login === adminLogin || login === 'admin') return err('사용할 수 없는 아이디입니다.');
       if (pw.length < 8) return err('비밀번호는 8자 이상으로 정해주세요.');
-      if (!cid) return err('가입할 센터를 골라주세요.');
+      if (!name) return err('이름(센터명)을 입력해주세요.');
       if (await env.DB.prepare('SELECT 1 FROM centers WHERE login = ?').bind(login).first()) return err('이미 있는 아이디입니다.');
       const salt = rand(16);
-      const r = await env.DB.prepare("UPDATE centers SET login = ?, pw_hash = ?, salt = ?, contact = ?, status = 'pending', created_at = datetime('now') WHERE id = ? AND status = 'open'")
-        .bind(login, await hashPw(pw, salt), salt, str(body.contact, 80), cid).run();
-      if (!r.meta.changes) return err('이미 가입했거나 닫힌 센터입니다. 목록을 새로 고쳐 다시 골라주세요.');
+      await env.DB.prepare('INSERT INTO centers (login, pw_hash, salt, name) VALUES (?, ?, ?, ?)').bind(login, await hashPw(pw, salt), salt, name).run();
       return json({ ok: true, pending: true });
     }
     if (path === 'login' && m === 'POST') {
       const login = str(body.login, 40).toLowerCase(), pw = String(body.pw || '');
-      if (login === 'admin') {
-        if (!env.ADMIN_PASSWORD || !safeEq(pw, env.ADMIN_PASSWORD)) return err('아이디 또는 비밀번호가 맞지 않습니다.', 401);
+      if (adminLogin && login === adminLogin) {
+        const [salt, hash] = await Promise.all([setting('admin_salt'), setting('admin_hash')]);
+        if (!safeEq(await hashPw(pw, salt), hash)) return err('아이디 또는 비밀번호가 맞지 않습니다.', 401);
         return json({ ok: true }, 200, { 'set-cookie': await newSession(env, 0) });
       }
       const c = await env.DB.prepare('SELECT id, pw_hash, salt, status FROM centers WHERE login = ?').bind(login).first();
       if (!c || !safeEq(await hashPw(pw, c.salt), c.pw_hash)) return err('아이디 또는 비밀번호가 맞지 않습니다.', 401);
-      if (c.status === 'pending') return err('가입 승인을 기다리는 중입니다. 본사에서 승인하면 로그인할 수 있어요.', 403);
+      if (c.status === 'pending') return err('가입 승인을 기다리는 중입니다. 본사에서 센터를 지정하면 로그인할 수 있어요.', 403);
       if (c.status !== 'active') return err('사용이 중지된 계정입니다. 본사에 문의해주세요.', 403);
       return json({ ok: true }, 200, { 'set-cookie': await newSession(env, c.id) });
     }
@@ -83,6 +91,14 @@ export async function onRequest(ctx) {
     if (!me) return err('로그인이 필요합니다.', 401);
 
     if (path === 'me' && m === 'GET') return json({ admin: me.admin, id: me.id, name: me.name, brand: me.brand || '', category: me.category || '', login: me.login || 'admin' });
+    if (path === 'password' && m === 'POST' && me.admin) {
+      const [salt0, hash0] = await Promise.all([setting('admin_salt'), setting('admin_hash')]);
+      if (!safeEq(await hashPw(String(body.old || ''), salt0), hash0)) return err('지금 비밀번호가 맞지 않습니다.');
+      if (String(body.pw || '').length < 8) return err('새 비밀번호는 8자 이상으로 정해주세요.');
+      const salt = rand(16), st = env.DB.prepare('UPDATE settings SET value = ? WHERE key = ?');
+      await env.DB.batch([st.bind(salt, 'admin_salt'), st.bind(await hashPw(String(body.pw), salt), 'admin_hash')]);
+      return json({ ok: true });
+    }
     if (path === 'password' && m === 'POST' && !me.admin) {
       const c = await env.DB.prepare('SELECT pw_hash, salt FROM centers WHERE id = ?').bind(me.id).first();
       if (!safeEq(await hashPw(String(body.old || ''), c.salt), c.pw_hash)) return err('지금 비밀번호가 맞지 않습니다.');
@@ -99,7 +115,7 @@ export async function onRequest(ctx) {
         q('SELECT center_id, code, name, img, pkg, comp, work, pay, supply, settle FROM products'),
         q('SELECT center_id, ym, code, qty FROM sales'),
         q('SELECT center_id, ym, filename, items, qty, uploaded_at FROM uploads'),
-        env.DB.prepare('SELECT key, value FROM settings').all().then(r => r.results),
+        env.DB.prepare("SELECT key, value FROM settings WHERE key NOT LIKE 'admin_%'").all().then(r => r.results),
         env.DB.prepare('SELECT code, url FROM images').all().then(r => r.results),
         me.admin ? env.DB.prepare('SELECT id, login, name, brand, category, contact, status, created_at FROM centers ORDER BY brand, category, name').all().then(r => r.results)
           : Promise.resolve([{ id: me.id, login: me.login, name: me.name, brand: me.brand, category: me.category, status: 'active' }]),
@@ -159,17 +175,11 @@ export async function onRequest(ctx) {
       await env.DB.batch(['rate', 'aov'].filter(k => k in body).map(k => st.bind(k, String(num(body[k])))));
       return json({ ok: true });
     }
-    if (path === 'centers' && m === 'POST') {
-      const name = str(body.name, 80); if (!name) return err('센터명을 입력해주세요.');
-      await env.DB.prepare("INSERT INTO centers (login, pw_hash, salt, name, brand, category, status) VALUES (?, '', '', ?, ?, ?, 'open')")
-        .bind('open:' + rand(8), name, str(body.brand, 40), str(body.category, 40)).run();
-      return json({ ok: true });
-    }
     const cm = path.match(/^centers\/(\d+)$/);
     if (cm && m === 'PATCH') {
       const id = +cm[1], sets = [], vals = [];
       for (const k of ['name', 'brand', 'category', 'contact']) if (k in body) { sets.push(k + ' = ?'); vals.push(str(body[k], 80)); }
-      if ('status' in body) { if (!['pending', 'active', 'stopped', 'open'].includes(body.status)) return err('상태 값이 잘못됐습니다.'); sets.push('status = ?'); vals.push(body.status); }
+      if ('status' in body) { if (!['pending', 'active', 'stopped'].includes(body.status)) return err('상태 값이 잘못됐습니다.'); sets.push('status = ?'); vals.push(body.status); }
       if (body.pw) { if (String(body.pw).length < 8) return err('비밀번호는 8자 이상이어야 합니다.'); const salt = rand(16); sets.push('pw_hash = ?', 'salt = ?'); vals.push(await hashPw(String(body.pw), salt), salt); }
       if (!sets.length) return err('바꿀 내용이 없습니다.');
       await env.DB.prepare(`UPDATE centers SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id).run();
