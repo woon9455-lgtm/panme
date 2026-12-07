@@ -510,7 +510,8 @@ $('#fDel').onclick = async () => { $('#dlg').close(); if (await ask('상품 삭�
 function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { try {
   let wb; if (/\.(csv|txt)$/i.test(file.name)) { const u8 = new Uint8Array(r.result); let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(u8); } catch (e) { t = new TextDecoder('euc-kr').decode(u8); } wb = XLSX.read(t.replace(/^\ufeff/, ''), { type: 'string', raw: true }); }
   else wb = XLSX.read(r.result, { type: 'array' }); res(wb); } catch (e) { rej(e); } }; r.onerror = rej; r.readAsArrayBuffer(file); }); }
-function grid(wb) { const out = []; for (const n of wb.SheetNames) out.push(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: true })); return out; }
+function fixRef(ws) { let r0 = 1e9, c0 = 1e9, r1 = -1, c1 = -1; for (const k of Object.keys(ws)) { if (k[0] === '!') continue; const a = XLSX.utils.decode_cell(k); if (a.r < r0) r0 = a.r; if (a.c < c0) c0 = a.c; if (a.r > r1) r1 = a.r; if (a.c > c1) c1 = a.c; } if (r1 >= 0) ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: r1, c: c1 } }); }
+function grid(wb) { const out = []; for (const n of wb.SheetNames) { const ws = wb.Sheets[n]; fixRef(ws); const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true }); rows.sheet = n; out.push(rows); } return out; }
 const norm = s => String(s ?? '').replace(/\s/g, '');
 function findHeader(rows, need) { for (let i = 0; i < Math.min(rows.length, 30); i++) { const h = rows[i].map(norm); const idx = need.map(re => h.findIndex(x => re.test(x))); if (idx[0] >= 0) return { i, h, idx }; } return null; }
 const URL_RE = /https?:\/\/[^\s"'<>]+?\.(?:jpe?g|png|gif|webp)(?:\?[^\s"'<>]*)?/i;
@@ -538,10 +539,10 @@ $('#pUpBtn').onclick = () => $('#pFile').click();
 $('#pFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
-    let add = 0, upd = 0, nohead = true; const touched = [];
+    let add = 0, upd = 0, nohead = true; const touched = [], diag = [];
     for (const rows of grid(await readFile(f))) {
       const H = findHeader(rows, [PCOLS[1][1]]); if (!H) continue;
-      nohead = false; const map = PCOLS.map(([k, re]) => [k, H.h.findIndex(x => re.test(x))]).filter(x => x[1] >= 0);
+      nohead = false; diag.push(`'${rows.sheet}' 시트 ${H.i + 1}행 머리글, 아래 ${rows.length - H.i - 1}행`); const map = PCOLS.map(([k, re]) => [k, H.h.findIndex(x => re.test(x))]).filter(x => x[1] >= 0);
       for (const r of rows.slice(H.i + 1)) {
         const o = {}; for (const [k, j] of map) o[k] = r[j];
         const code = String(o.code ?? '').trim(); if (!code || code === 'FA01' && String(o.name).trim() === '예시 상품') continue;
@@ -551,7 +552,7 @@ $('#pFile').onchange = async e => {
         if (!p.name) p.name = code; S.products[code] = p; cur ? upd++ : add++; touched.push(code);
       }
     }
-    if (!add && !upd) { toast(nohead ? '제품코드 열을 찾지 못했습니다. 첫 줄에 센터명, 제품코드, 상품명, 포장재원가… 열 이름이 있는지 확인해주세요.' : '제품코드가 채워진 행이 없습니다.'); return; }
+    if (!add && !upd) { toast(nohead ? '제품코드 열을 찾지 못했습니다. 첫 줄에 센터명, 제품코드, 상품명, 포장재원가… 열 이름이 있는지 확인해주세요.' : '제품코드가 채워진 행을 찾지 못했습니다 (' + diag.join(', ') + '). 파일을 보내주시면 확인해 드릴게요.'); return; }
     save(); ui.recent = touched; ui.pf = 'all'; ui.pq = ''; $('#pq').value = ''; ui.ppage = 1; renderAll(); toast(`새로 ${add}개 등록, ${upd}개 수정했습니다. 아래에 방금 바뀐 상품만 보여드려요.`);
   } catch (err) { toast('파일을 읽지 못했습니다: ' + err.message); }
 };
