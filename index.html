@@ -374,7 +374,7 @@ function renderSales() {
   const sel = keys.filter(k => k >= ui.from && k <= ui.to);
 
   if (!keys.length) {
-    $('#kpis').innerHTML = ''; $('#rngT').textContent = ''; $('#chart').innerHTML = ''; $('#xl').innerHTML = ''; $('#costNote').classList.add('hidden'); $('#pg1').innerHTML = '';
+    $('#kpis').innerHTML = ''; $('#rngT').textContent = ''; $('#chart').innerHTML = ''; $('#costNote').classList.add('hidden'); $('#pg1').innerHTML = '';
     $('#tbl').innerHTML = `<div class="empty"><strong>${ui.unit === 'day' ? '일별 판매 자료가 아직 없습니다' : '판매 자료가 아직 없습니다'}</strong>${ui.unit === 'day' ? '판매 업로드에서 "하루 판매분으로" 를 고르거나, 날짜 열이 있는 엑셀을 올리면 일별로 볼 수 있어요.' : '판매 업로드 메뉴에서 판매현황 엑셀을 올려주세요.'}<br><br><a class="btn pri" href="#upload">판매 업로드로 가기</a></div>`;
     return;
   }
