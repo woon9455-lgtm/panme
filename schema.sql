@@ -1,4 +1,6 @@
 -- 센터 판매현황 D1 스키마
+-- centers = 센터(본사가 엶). login/pw_hash/salt 열은 예전 구조의 흔적(자리표시 'c:<id>').
+-- members = 센터 회원(가입 후 본사가 center_id 지정). 서버가 처음 실행될 때 없으면 자동으로 만듦.
 CREATE TABLE IF NOT EXISTS centers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   login TEXT NOT NULL UNIQUE,
@@ -53,4 +55,14 @@ CREATE TABLE IF NOT EXISTS images (
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS members (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  login TEXT NOT NULL UNIQUE,
+  pw_hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  center_id INTEGER,                        -- NULL = 아직 센터 지정 전
+  status TEXT NOT NULL DEFAULT 'pending',   -- pending | active | stopped
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

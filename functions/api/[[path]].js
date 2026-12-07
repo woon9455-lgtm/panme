@@ -20,18 +20,55 @@ function cookie(req, name) { const m = (req.headers.get('cookie') || '').match(n
 
 async function batch(db, stmts) { for (let i = 0; i < stmts.length; i += 90) await db.batch(stmts.slice(i, i + 90)); }
 
+// 센터(centers)와 회원(members)은 따로. 센터는 본사가 열고, 회원은 가입 후 본사가 센터에 지정.
+// centers 표의 login/pw_hash/salt 열은 예전 구조의 흔적이라 'c:<id>' 같은 자리표시만 씀.
+const PRESET = [['위플기프트', '선물', ['과자선물 - 나무1', '과자선물 - 나무2']],
+  ['위플기프트', '답례', ['과자답례 - 지메1', '과자답례 - 지메2', '과자답례 - 나무1', '과자답례 - 나무2', '과자답례 - 나무3', '과자답례 - 나무4', '과자답례 - 사닥1', '과자답례 - 사닥2', '과자답례 - 슈가', '과자답례 - 판다', '행사답례 - 나무1', '행사답례 - 지메1', '셀프포장 - P1']]];
+let migrated = false;
+async function migrate(env) {
+  if (migrated) return;
+  const db = env.DB;
+  await db.prepare(`CREATE TABLE IF NOT EXISTS members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, login TEXT NOT NULL UNIQUE, pw_hash TEXT NOT NULL, salt TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT '', center_id INTEGER, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
+  const v = await db.prepare("SELECT value FROM settings WHERE key = 'schema_v'").first();
+  if (!v || v.value < '3') {
+    // 예전 구조: centers 한 줄이 계정이었음 → 회원으로 옮기기
+    const old = (await db.prepare("SELECT * FROM centers WHERE pw_hash <> ''").all()).results;
+    for (const c of old) {
+      if (c.status === 'pending') {
+        await db.batch([db.prepare("INSERT OR IGNORE INTO members (login, pw_hash, salt, name, center_id, status, created_at) VALUES (?, ?, ?, ?, NULL, 'pending', ?)").bind(c.login, c.pw_hash, c.salt, c.name, c.created_at),
+          db.prepare('DELETE FROM centers WHERE id = ?').bind(c.id)]);
+      } else {
+        await db.batch([db.prepare("INSERT OR IGNORE INTO members (login, pw_hash, salt, name, center_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(c.login, c.pw_hash, c.salt, c.name, c.id, c.status === 'active' ? 'active' : 'stopped', c.created_at),
+          db.prepare("UPDATE centers SET login = ?, pw_hash = '', salt = '', status = 'active' WHERE id = ?").bind('c:' + c.id, c.id)]);
+      }
+    }
+    await db.prepare("DELETE FROM centers WHERE status = 'open'").run();
+    await db.prepare("UPDATE centers SET login = 'c:' || id WHERE login NOT LIKE 'c:%'").run();
+    // 보내주신 센터 목록 열기 (같은 이름이 없을 때만)
+    for (const [br, ca, ns] of PRESET) for (const n of ns) {
+      if (!await db.prepare('SELECT 1 FROM centers WHERE name = ?').bind(n).first())
+        await db.prepare("INSERT INTO centers (login, pw_hash, salt, name, brand, category, status) VALUES (?, '', '', ?, ?, ?, 'active')").bind('c:' + rand(6), n, br, ca).run();
+    }
+    await db.prepare("UPDATE centers SET login = 'c:' || id WHERE login NOT LIKE 'c:' || id").run();
+    await db.batch([db.prepare('DELETE FROM sessions WHERE center_id <> 0'),
+      db.prepare("INSERT INTO settings (key, value) VALUES ('schema_v', '3') ON CONFLICT(key) DO UPDATE SET value = '3'")]);
+  }
+  migrated = true;
+}
 async function whoami(env, req) {
   const t = cookie(req, 'sid'); if (!t) return null;
-  const s = await env.DB.prepare('SELECT center_id, expires_at FROM sessions WHERE token = ?').bind(t).first();
+  const s = await env.DB.prepare('SELECT center_id, expires_at FROM sessions WHERE token = ?').bind(t).first();   // center_id 열 = 회원 id (0 = 본사)
   if (!s || s.expires_at < Date.now()) return null;
   if (s.center_id === 0) return { admin: true, id: 0, name: '본사', token: t };
-  const c = await env.DB.prepare('SELECT id, login, name, brand, category, status FROM centers WHERE id = ?').bind(s.center_id).first();
-  if (!c || c.status !== 'active') return null;
-  return { admin: false, ...c, token: t };
+  const r = await env.DB.prepare('SELECT m.id AS mid, m.login, m.status AS ms, c.id, c.name, c.brand, c.category, c.status AS cs FROM members m JOIN centers c ON c.id = m.center_id WHERE m.id = ?').bind(s.center_id).first();
+  if (!r || r.ms !== 'active' || r.cs !== 'active') return null;
+  return { admin: false, id: r.id, mid: r.mid, login: r.login, name: r.name, brand: r.brand, category: r.category, token: t };
 }
-async function newSession(env, centerId) {
+async function newSession(env, memberId) {
   const token = rand(32);
-  await env.DB.prepare('INSERT INTO sessions (token, center_id, expires_at) VALUES (?, ?, ?)').bind(token, centerId, Date.now() + SESSION_DAYS * 864e5).run();
+  await env.DB.prepare('INSERT INTO sessions (token, center_id, expires_at) VALUES (?, ?, ?)').bind(token, memberId, Date.now() + SESSION_DAYS * 864e5).run();
   return `sid=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`;
 }
 // 관리자는 ?center=ID 로 대상 센터를 고름, 센터는 항상 자기 센터
@@ -40,6 +77,7 @@ function target(me, url, body) { if (!me.admin) return me.id; const v = parseInt
 export async function onRequest(ctx) {
   const { request: req, env } = ctx;
   if (!env.DB) return err('서버 DB가 아직 연결되지 않았습니다 (D1 바인딩 DB).', 500);
+  await migrate(env);
   const url = new URL(req.url), path = url.pathname.replace(/^\/api\/?/, '').replace(/\/$/, ''), m = req.method;
   let body = null;
   if (m !== 'GET' && m !== 'DELETE') { try { body = await req.json(); } catch (e) { body = {}; } }
@@ -53,7 +91,7 @@ export async function onRequest(ctx) {
       const login = str(body.login, 40).toLowerCase(), pw = String(body.pw || '');
       if (!/^[a-z0-9_.-]{4,40}$/.test(login)) return err('아이디는 영문 소문자·숫자 4자 이상으로 정해주세요.');
       if (pw.length < 8) return err('비밀번호는 8자 이상으로 정해주세요.');
-      if (await env.DB.prepare('SELECT 1 FROM centers WHERE login = ?').bind(login).first()) return err('센터가 이미 쓰는 아이디입니다.');
+      if (await env.DB.prepare('SELECT 1 FROM members WHERE login = ?').bind(login).first()) return err('센터 회원이 이미 쓰는 아이디입니다.');
       const salt = rand(16), st = env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING');
       await env.DB.batch([st.bind('admin_login', login), st.bind('admin_salt', salt), st.bind('admin_hash', await hashPw(pw, salt))]);
       return json({ ok: true }, 200, { 'set-cookie': await newSession(env, 0) });
@@ -64,9 +102,9 @@ export async function onRequest(ctx) {
       if (login === adminLogin || login === 'admin') return err('사용할 수 없는 아이디입니다.');
       if (pw.length < 8) return err('비밀번호는 8자 이상으로 정해주세요.');
       if (!name) return err('이름(센터명)을 입력해주세요.');
-      if (await env.DB.prepare('SELECT 1 FROM centers WHERE login = ?').bind(login).first()) return err('이미 있는 아이디입니다.');
+      if (await env.DB.prepare('SELECT 1 FROM members WHERE login = ?').bind(login).first()) return err('이미 있는 아이디입니다.');
       const salt = rand(16);
-      await env.DB.prepare('INSERT INTO centers (login, pw_hash, salt, name) VALUES (?, ?, ?, ?)').bind(login, await hashPw(pw, salt), salt, name).run();
+      await env.DB.prepare('INSERT INTO members (login, pw_hash, salt, name) VALUES (?, ?, ?, ?)').bind(login, await hashPw(pw, salt), salt, name).run();
       return json({ ok: true, pending: true });
     }
     if (path === 'login' && m === 'POST') {
@@ -76,10 +114,10 @@ export async function onRequest(ctx) {
         if (!safeEq(await hashPw(pw, salt), hash)) return err('아이디 또는 비밀번호가 맞지 않습니다.', 401);
         return json({ ok: true }, 200, { 'set-cookie': await newSession(env, 0) });
       }
-      const c = await env.DB.prepare('SELECT id, pw_hash, salt, status FROM centers WHERE login = ?').bind(login).first();
+      const c = await env.DB.prepare('SELECT m.id, m.pw_hash, m.salt, m.status, m.center_id, c.status AS cs FROM members m LEFT JOIN centers c ON c.id = m.center_id WHERE m.login = ?').bind(login).first();
       if (!c || !safeEq(await hashPw(pw, c.salt), c.pw_hash)) return err('아이디 또는 비밀번호가 맞지 않습니다.', 401);
       if (c.status === 'pending') return err('가입 승인을 기다리는 중입니다. 본사에서 센터를 지정하면 로그인할 수 있어요.', 403);
-      if (c.status !== 'active') return err('사용이 중지된 계정입니다. 본사에 문의해주세요.', 403);
+      if (c.status !== 'active' || !c.center_id || c.cs !== 'active') return err('사용이 중지된 계정입니다. 본사에 문의해주세요.', 403);
       return json({ ok: true }, 200, { 'set-cookie': await newSession(env, c.id) });
     }
     if (path === 'logout' && m === 'POST') {
@@ -100,10 +138,10 @@ export async function onRequest(ctx) {
       return json({ ok: true });
     }
     if (path === 'password' && m === 'POST' && !me.admin) {
-      const c = await env.DB.prepare('SELECT pw_hash, salt FROM centers WHERE id = ?').bind(me.id).first();
+      const c = await env.DB.prepare('SELECT pw_hash, salt FROM members WHERE id = ?').bind(me.mid).first();
       if (!safeEq(await hashPw(String(body.old || ''), c.salt), c.pw_hash)) return err('지금 비밀번호가 맞지 않습니다.');
       if (String(body.pw || '').length < 8) return err('새 비밀번호는 8자 이상으로 정해주세요.');
-      const salt = rand(16); await env.DB.prepare('UPDATE centers SET pw_hash = ?, salt = ? WHERE id = ?').bind(await hashPw(String(body.pw), salt), salt, me.id).run();
+      const salt = rand(16); await env.DB.prepare('UPDATE members SET pw_hash = ?, salt = ? WHERE id = ?').bind(await hashPw(String(body.pw), salt), salt, me.mid).run();
       return json({ ok: true });
     }
 
@@ -111,16 +149,17 @@ export async function onRequest(ctx) {
     if (path === 'data' && m === 'GET') {
       const where = me.admin ? '' : ' WHERE center_id = ?', b = me.admin ? [] : [me.id];
       const q = (sql) => env.DB.prepare(sql + where).bind(...b).all().then(r => r.results);
-      const [products, sales, uploads, settings, images, centers] = await Promise.all([
+      const [products, sales, uploads, settings, images, centers, members] = await Promise.all([
         q('SELECT center_id, code, name, img, pkg, comp, work, pay, supply, settle FROM products'),
         q('SELECT center_id, ym, code, qty FROM sales'),
         q('SELECT center_id, ym, filename, items, qty, uploaded_at FROM uploads'),
-        env.DB.prepare("SELECT key, value FROM settings WHERE key NOT LIKE 'admin_%'").all().then(r => r.results),
+        env.DB.prepare("SELECT key, value FROM settings WHERE key NOT LIKE 'admin_%' AND key <> 'schema_v'").all().then(r => r.results),
         env.DB.prepare('SELECT code, url FROM images').all().then(r => r.results),
-        me.admin ? env.DB.prepare('SELECT id, login, name, brand, category, contact, status, created_at FROM centers ORDER BY brand, category, name').all().then(r => r.results)
-          : Promise.resolve([{ id: me.id, login: me.login, name: me.name, brand: me.brand, category: me.category, status: 'active' }]),
+        me.admin ? env.DB.prepare('SELECT id, name, brand, category, status, created_at FROM centers ORDER BY id').all().then(r => r.results)
+          : Promise.resolve([{ id: me.id, name: me.name, brand: me.brand, category: me.category, status: 'active' }]),
+        me.admin ? env.DB.prepare('SELECT id, login, name, center_id, status, created_at FROM members ORDER BY id').all().then(r => r.results) : Promise.resolve([]),
       ]);
-      return json({ me: { admin: me.admin, id: me.id, name: me.name }, products, sales, uploads, settings: Object.fromEntries(settings.map(s => [s.key, s.value])), images, centers });
+      return json({ me: { admin: me.admin, id: me.id, name: me.name, login: me.login || '' }, products, sales, uploads, settings: Object.fromEntries(settings.map(s => [s.key, s.value])), images, centers, members });
     }
 
     /* ---------- 상품 ---------- */
@@ -175,20 +214,48 @@ export async function onRequest(ctx) {
       await env.DB.batch(['rate', 'aov'].filter(k => k in body).map(k => st.bind(k, String(num(body[k])))));
       return json({ ok: true });
     }
+    if (path === 'centers' && m === 'POST') {
+      const name = str(body.name, 80); if (!name) return err('센터명을 입력해주세요.');
+      if (await env.DB.prepare('SELECT 1 FROM centers WHERE name = ?').bind(name).first()) return err('같은 이름의 센터가 이미 있습니다.');
+      const r = await env.DB.prepare("INSERT INTO centers (login, pw_hash, salt, name, brand, category, status) VALUES (?, '', '', ?, ?, ?, 'active')").bind('c:' + rand(6), name, str(body.brand, 40), str(body.category, 40)).run();
+      await env.DB.prepare("UPDATE centers SET login = 'c:' || id WHERE id = ?").bind(r.meta.last_row_id).run();
+      return json({ ok: true });
+    }
     const cm = path.match(/^centers\/(\d+)$/);
     if (cm && m === 'PATCH') {
       const id = +cm[1], sets = [], vals = [];
-      for (const k of ['name', 'brand', 'category', 'contact']) if (k in body) { sets.push(k + ' = ?'); vals.push(str(body[k], 80)); }
-      if ('status' in body) { if (!['pending', 'active', 'stopped'].includes(body.status)) return err('상태 값이 잘못됐습니다.'); sets.push('status = ?'); vals.push(body.status); }
-      if (body.pw) { if (String(body.pw).length < 8) return err('비밀번호는 8자 이상이어야 합니다.'); const salt = rand(16); sets.push('pw_hash = ?', 'salt = ?'); vals.push(await hashPw(String(body.pw), salt), salt); }
+      for (const k of ['name', 'brand', 'category']) if (k in body) { sets.push(k + ' = ?'); vals.push(str(body[k], 80)); }
+      if ('status' in body) { if (!['active', 'stopped'].includes(body.status)) return err('상태 값이 잘못됐습니다.'); sets.push('status = ?'); vals.push(body.status); }
       if (!sets.length) return err('바꿀 내용이 없습니다.');
       await env.DB.prepare(`UPDATE centers SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id).run();
-      if (body.status && body.status !== 'active') await env.DB.prepare('DELETE FROM sessions WHERE center_id = ?').bind(id).run();
       return json({ ok: true });
     }
     if (cm && m === 'DELETE') {
       const id = +cm[1];
-      await env.DB.batch(['sessions', 'products', 'sales', 'uploads'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE center_id = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM centers WHERE id = ?').bind(id)));
+      await env.DB.batch(['products', 'sales', 'uploads'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE center_id = ?`).bind(id)).concat(
+        env.DB.prepare("UPDATE members SET center_id = NULL, status = 'pending' WHERE center_id = ?").bind(id),
+        env.DB.prepare('DELETE FROM centers WHERE id = ?').bind(id)));
+      return json({ ok: true });
+    }
+    const mm = path.match(/^members\/(\d+)$/);
+    if (mm && m === 'PATCH') {
+      const id = +mm[1], sets = [], vals = [];
+      if ('center_id' in body) {
+        const cid = parseInt(body.center_id, 10);
+        if (cid) { if (!await env.DB.prepare('SELECT 1 FROM centers WHERE id = ?').bind(cid).first()) return err('없는 센터입니다.'); sets.push('center_id = ?', "status = 'active'"); vals.push(cid); }
+        else sets.push('center_id = NULL', "status = 'pending'");
+      }
+      if ('status' in body) { if (!['active', 'stopped'].includes(body.status)) return err('상태 값이 잘못됐습니다.'); sets.push('status = ?'); vals.push(body.status); }
+      if ('name' in body) { sets.push('name = ?'); vals.push(str(body.name, 80)); }
+      if (body.pw) { if (String(body.pw).length < 8) return err('비밀번호는 8자 이상이어야 합니다.'); const salt = rand(16); sets.push('pw_hash = ?', 'salt = ?'); vals.push(await hashPw(String(body.pw), salt), salt); }
+      if (!sets.length) return err('바꿀 내용이 없습니다.');
+      await env.DB.prepare(`UPDATE members SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id).run();
+      if ('center_id' in body || (body.status && body.status !== 'active') || body.pw) await env.DB.prepare('DELETE FROM sessions WHERE center_id = ?').bind(id).run();
+      return json({ ok: true });
+    }
+    if (mm && m === 'DELETE') {
+      const id = +mm[1];
+      await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE center_id = ?').bind(id), env.DB.prepare('DELETE FROM members WHERE id = ?').bind(id)]);
       return json({ ok: true });
     }
     return err('없는 요청입니다.', 404);

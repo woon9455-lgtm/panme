@@ -309,8 +309,8 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
 
 <!-- 센터관리 -->
 <section id="v-centers" class="hidden">
-  <div class="card"><div class="card-h"><h2>센터관리</h2><span class="hint">센터가 가입하면 "센터 지정·승인"으로 어느 센터인지 정해주세요. 그래야 로그인할 수 있어요.</span></div>
-  <div class="tw" id="ctbl"></div></div>
+  <h1>센터관리</h1>
+  <div id="ctbl"></div>
 </section>
 
 <!-- 설정 -->
@@ -374,8 +374,6 @@ let D = null;        // 서버 원본
 let ME = null;       // 로그인한 사람
 let S = { settings: { rate: 5, aov: 30000 }, products: {}, sales: {}, images: {} };   // 현재 범위로 만든 화면용 데이터
 let CEN = {};
-const PRESET = [['위플기프트', '선물', ['과자선물 - 나무1', '과자선물 - 나무2']],
-  ['위플기프트', '답례', ['과자답례 - 지메1', '과자답례 - 지메2', '과자답례 - 나무1', '과자답례 - 나무2', '과자답례 - 나무3', '과자답례 - 나무4', '과자답례 - 사닥1', '과자답례 - 사닥2', '과자답례 - 슈가', '과자답례 - 판다', '행사답례 - 나무1', '행사답례 - 지메1', '셀프포장 - P1']]];
 const ADM = () => ME.admin && !ui.viewAs;        // id -> 센터
 let ui = { unit: 'month', from: '', to: '', focus: '', q: '', page: 1, pq: '', pf: 'all', ppage: 1, sort: { k: 'settle', d: -1 }, psort: { k: 'code', d: 1 }, metric: 'settle', viewAs: 0, scope: { t: 'center', v: localStorage.getItem('cs.center') || '' }, year: '', recent: null };
 
@@ -439,17 +437,16 @@ function renderScope() {
   if (!ADM() || !['sales', 'products', 'upload'].includes(v)) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   const act = D.centers.filter(c => c.status === 'active' || c.status === 'stopped'), tree = {};
-  for (const [br, ca, ns] of PRESET) for (const n of ns) ((tree[br] ||= {})[ca] ||= []).push({ name: n, id: 0 });
-  for (const c of act) { const l = ((tree[c.brand || '미분류'] ||= {})[c.category || '미분류'] ||= []), i = l.findIndex(x => !x.id && x.name === c.name); if (i >= 0) l[i] = c; else l.push(c); }
+  for (const c of act) ((tree[c.brand || '미분류'] ||= {})[c.category || '미분류'] ||= []).push(c);
   const s = ui.scope, on = (t, v) => s.t === t && String(s.v) === String(v) ? 'on' : '';
   const cur = scopeCenter();
   el.innerHTML = `<div class="scope-top"><b>센터 선택</b>${cur ? `<span class="pill info">${esc(CEN[cur]?.brand)} > ${esc(CEN[cur]?.category)} > ${esc(CEN[cur]?.name)}</span>` : '<span class="pill warn">센터를 골라주세요</span>'}<span class="hint">센터 이름을 누르면 그 센터의 자료만 보여요.</span></div>
   ${Object.keys(tree).length ? `<div class="tree">${Object.entries(tree).map(([b, cats]) => Object.entries(cats).map(([c, list], i) => `
     ${i === 0 ? `<div class="tb" style="grid-row:span ${Object.keys(cats).length}">${esc(b)}</div>` : ''}
     <div class="tc">${esc(c)}</div>
-    <div class="tn">${list.map(x => !x.id ? `<button class="pick" data-none="1">${esc(x.name)}</button>` : `<button class="pick ${on('center', x.id)}" data-t="center" data-v="${x.id}">${esc(x.name)}${x.status === 'stopped' ? ' <small>중지</small>' : ''}</button>`).join('')}</div>`).join('')).join('')}</div>` : '<div class="card-b hint">아직 사용 중인 센터가 없습니다. 센터관리에서 센터를 만들고 가입 신청을 승인해주세요.</div>'}`;
+    <div class="tn">${list.map(x => `<button class="pick ${on('center', x.id)}" data-t="center" data-v="${x.id}">${esc(x.name)}${x.status === 'stopped' ? ' <small>중지</small>' : ''}</button>`).join('')}</div>`).join('')).join('')}</div>` : '<div class="card-b hint">아직 연 센터가 없습니다. 센터관리에서 센터를 열어주세요.</div>'}`;
 }
-$('#scope').onclick = e => { const b = e.target.closest('.pick'); if (!b) return; if (b.dataset.none) { toast('이 센터로 지정된 계정이 아직 없어서 볼 자료가 없어요.'); return; } ui.scope = { t: b.dataset.t, v: b.dataset.v }; localStorage.setItem('cs.center', b.dataset.v); ui.year = ''; ui.focus = ''; ui.from = ui.to = ''; ui.page = ui.ppage = 1; ui.recent = null; build(); renderAll(); };
+$('#scope').onclick = e => { const b = e.target.closest('.pick'); if (!b) return; ui.scope = { t: b.dataset.t, v: b.dataset.v }; localStorage.setItem('cs.center', b.dataset.v); ui.year = ''; ui.focus = ''; ui.from = ui.to = ''; ui.page = ui.ppage = 1; ui.recent = null; build(); renderAll(); };
 
 /* ---------- 계산 ---------- */
 function unit(p) {
@@ -772,38 +769,60 @@ $('#sFile').onchange = async e => {
 };
 $('#askB').style.whiteSpace = 'pre-line';
 
-/* ---------- 센터관리 (본사) ---------- */
+/* ---------- 센터관리 (본사): 센터를 먼저 열고, 회원을 센터에 지정 ---------- */
+function centerOpts(sel) {
+  const g = {}; for (const c of D.centers) (g[(c.brand || '미분류') + ' > ' + (c.category || '미분류')] ||= []).push(c);
+  return Object.entries(g).map(([k, l]) => `<optgroup label="${esc(k)}">${l.map(c => `<option value="${c.id}" ${+sel === c.id ? 'selected' : ''}>${esc(c.name)}${c.status !== 'active' ? ' (중지)' : ''}</option>`).join('')}</optgroup>`).join('');
+}
 function renderCenters() {
   if (!ME.admin) return;
-  const st = { pending: '<span class="pill warn">센터 지정 대기</span>', active: '<span class="pill info">사용 중</span>', stopped: '<span class="pill">중지</span>' };
-  const list = D.centers.slice().sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
-  $('#ctbl').innerHTML = (list.length ? `<table><thead><tr><th>상태</th><th>브랜드</th><th>분류</th><th>센터명</th><th>아이디</th><th>가입일</th><th>상품</th><th>등록한 달</th><th></th></tr></thead><tbody>${list.map(c => `<tr>
-    <td>${st[c.status] || esc(c.status)}</td><td>${c.status === 'pending' ? '<span class="muted">미지정</span>' : esc(c.brand)}</td><td>${c.status === 'pending' ? '<span class="muted">미지정</span>' : esc(c.category)}</td><td><b>${esc(c.name)}</b>${c.status === 'pending' ? ' <span class="hint">(가입 때 쓴 이름)</span>' : ''}</td><td>${esc(c.login)}${c.status === 'active' ? ` <button class="btn sm" data-ca="as" data-id="${c.id}" title="이 센터가 로그인했을 때 보는 화면">센터 시점으로 보기</button>` : ''}</td><td>${esc(String(c.created_at).slice(0, 10))}</td>
-    <td>${won(D.products.filter(p => p.center_id === c.id).length)}</td><td>${won(D.uploads.filter(u => u.center_id === c.id).length)}</td>
-    <td><div class="bar" style="justify-content:center;gap:6px">${c.status === 'pending' ? `<button class="btn sm pri" data-ca="assign" data-id="${c.id}">센터 지정·승인</button>` : c.status !== 'active' ? `<button class="btn sm pri" data-ca="approve" data-id="${c.id}">다시 사용</button>` : `<button class="btn sm" data-ca="stop" data-id="${c.id}">중지</button>`}${c.status === 'pending' ? '' : `<button class="btn sm" data-ca="edit" data-id="${c.id}">센터 변경</button>`}<button class="btn sm" data-ca="pw" data-id="${c.id}">비밀번호 초기화</button><button class="btn sm dan" data-ca="del" data-id="${c.id}">삭제</button></div></td></tr>`).join('')}</tbody></table>` : '<div class="empty"><strong>아직 가입한 센터가 없습니다</strong>센터가 로그인 화면의 "센터 가입"으로 가입하면 여기에 보여요.</div>');
-  const pn = D.centers.filter(c => c.status === 'pending').length; $('#pendN').textContent = pn; $('#pendN').classList.toggle('hidden', !pn);
+  const mem = D.members || [], pend = mem.filter(m => m.status === 'pending');
+  const mst = { pending: '<span class="pill warn">센터 지정 대기</span>', active: '<span class="pill info">사용 중</span>', stopped: '<span class="pill">중지</span>' };
+  const ml = mem.slice().sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || a.id - b.id);
+  const members = `<div class="card"><div class="card-h"><h2>센터 회원</h2><span class="hint">회원이 가입하면 "센터 지정"으로 어느 센터 회원인지 정해주세요. 한 센터에 회원이 여러 명이어도, 없어도 괜찮아요.</span></div><div class="tw">${ml.length ? `<table><thead><tr><th>상태</th><th>아이디</th><th>가입할 때 쓴 이름</th><th>소속 센터</th><th>가입일</th><th></th></tr></thead><tbody>${ml.map(m => { const c = CEN[m.center_id]; return `<tr>
+    <td>${mst[m.status] || esc(m.status)}</td><td><b>${esc(m.login)}</b>${c && m.status === 'active' ? ` <button class="btn sm" data-ma="as" data-id="${m.id}">이 회원 시점으로 보기</button>` : ''}</td><td>${esc(m.name)}</td>
+    <td>${c ? `${esc(c.brand)} > ${esc(c.category)} > <b>${esc(c.name)}</b>` : '<span class="muted">미지정</span>'}</td><td>${esc(String(m.created_at).slice(0, 10))}</td>
+    <td><div class="bar" style="justify-content:center;gap:6px"><button class="btn sm ${m.status === 'pending' ? 'pri' : ''}" data-ma="assign" data-id="${m.id}">${c ? '센터 변경' : '센터 지정'}</button>${m.status === 'active' ? `<button class="btn sm" data-ma="stop" data-id="${m.id}">중지</button>` : m.status === 'stopped' && c ? `<button class="btn sm" data-ma="on" data-id="${m.id}">다시 사용</button>` : ''}<button class="btn sm" data-ma="pw" data-id="${m.id}">비밀번호 초기화</button><button class="btn sm dan" data-ma="del" data-id="${m.id}">삭제</button></div></td></tr>`; }).join('')}</tbody></table>` : '<div class="empty"><strong>아직 가입한 회원이 없습니다</strong>센터 회원은 로그인 화면의 "센터 가입"으로 가입해요.</div>'}</div></div>`;
+  const cl = D.centers.slice().sort((a, b) => (a.brand + a.category).localeCompare(b.brand + b.category, 'ko') || a.id - b.id);
+  const centers = `<div class="card"><div class="card-h"><h2>센터</h2><span class="hint">연 센터는 회원이 없어도 본사가 바로 자료를 올리고 볼 수 있어요.</span></div>
+    <form id="addC" class="card-b bar" style="border-bottom:1px solid var(--line)"><b>센터 열기</b><input type="text" id="aB" list="aBl" value="위플기프트" placeholder="브랜드" style="width:140px"><datalist id="aBl"><option value="위플기프트"><option value="위플플라워"></datalist><input type="text" id="aC" list="aCl" value="답례" placeholder="분류" style="width:110px"><datalist id="aCl"><option value="선물"><option value="답례"><option value="플라워"></datalist><input type="text" id="aN" placeholder="센터명 (예: 과자답례 - 나무5)" class="grow" style="max-width:320px" required><button class="btn pri">+ 열기</button></form>
+    <div class="tw"><table><thead><tr><th>상태</th><th>브랜드</th><th>분류</th><th>센터명</th><th>회원</th><th>상품</th><th>등록한 달</th><th></th></tr></thead><tbody>${cl.map(c => { const ms = mem.filter(m => m.center_id === c.id); return `<tr>
+    <td>${c.status === 'active' ? '<span class="pill info">운영 중</span>' : '<span class="pill">중지</span>'}</td><td>${esc(c.brand)}</td><td>${esc(c.category)}</td><td><b>${esc(c.name)}</b></td>
+    <td>${ms.length ? ms.map(m => esc(m.login)).join(', ') : '<span class="muted">–</span>'}</td><td>${won(D.products.filter(p => p.center_id === c.id).length)}</td><td>${won(D.uploads.filter(u => u.center_id === c.id).length)}</td>
+    <td><div class="bar" style="justify-content:center;gap:6px"><button class="btn sm" data-ca="edit" data-id="${c.id}">수정</button>${c.status === 'active' ? `<button class="btn sm" data-ca="stop" data-id="${c.id}">중지</button>` : `<button class="btn sm pri" data-ca="on" data-id="${c.id}">다시 열기</button>`}<button class="btn sm dan" data-ca="del" data-id="${c.id}">삭제</button></div></td></tr>`; }).join('')}</tbody></table></div></div>`;
+  $('#ctbl').innerHTML = members + centers;
+  $('#pendN').textContent = pend.length; $('#pendN').classList.toggle('hidden', !pend.length);
 }
+$('#ctbl').onsubmit = async e => { e.preventDefault(); if (e.target.id !== 'addC') return;
+  try { await api('centers', 'POST', { brand: $('#aB').value, category: $('#aC').value, name: $('#aN').value }); await reload(); renderAll(); toast('센터를 열었습니다.'); } catch (err) { toast(err.message); } };
 $('#ctbl').onclick = async e => {
-  const b = e.target.closest('[data-ca]'); if (!b) return; const c = CEN[b.dataset.id], a = b.dataset.ca;
-  if (a === 'as') { viewAs(c.id); return; }
+  const mb = e.target.closest('[data-ma]'), cb = e.target.closest('[data-ca]'); if (!mb && !cb) return;
   try {
-    if (a === 'approve') await api('centers/' + c.id, 'PATCH', { status: 'active' });
-    if (a === 'stop') { if (!await ask('센터 중지', `${c.name} 센터의 로그인을 막을까요? 자료는 그대로 남아요.`, '중지')) return; await api('centers/' + c.id, 'PATCH', { status: 'stopped' }); }
-    if (a === 'edit' || a === 'assign') { const v = await form3(c, a === 'assign'); if (!v) return; if (!v.brand || !v.category || !v.name) { toast('브랜드·분류·센터명을 모두 넣어주세요.'); return; } if (a === 'assign') v.status = 'active'; await api('centers/' + c.id, 'PATCH', v); }
-    if (a === 'pw') { const pw = 'wp' + Math.random().toString(36).slice(2, 8) + Math.floor(Math.random() * 90 + 10); if (!await ask('비밀번호 초기화', `${c.name} 비밀번호를 아래 임시 비밀번호로 바꿀까요?\n\n${pw}\n\n바꾼 뒤 센터에 알려주시고, 센터는 설정에서 새 비밀번호로 바꾸면 돼요.`, '바꾸기')) return; await api('centers/' + c.id, 'PATCH', { pw }); try { await navigator.clipboard.writeText(pw); } catch (err) {} }
-    if (a === 'del') { if (!await ask('센터 삭제', `${c.name} 센터와 그 센터의 상품·판매 자료를 모두 지웁니다. 되돌릴 수 없어요.`, '모두 삭제')) return; await api('centers/' + c.id, 'DELETE'); }
+    if (mb) {
+      const m = D.members.find(x => x.id === +mb.dataset.id), a = mb.dataset.ma;
+      if (a === 'as') { viewAs(m.center_id, m.login); return; }
+      if (a === 'assign') { const cid = await pickCenter(m); if (!cid) return; await api('members/' + m.id, 'PATCH', { center_id: cid }); }
+      if (a === 'stop') { if (!await ask('회원 중지', `${m.login} 회원의 로그인을 막을까요?`, '중지')) return; await api('members/' + m.id, 'PATCH', { status: 'stopped' }); }
+      if (a === 'on') await api('members/' + m.id, 'PATCH', { status: 'active' });
+      if (a === 'pw') { const pw = 'wp' + Math.random().toString(36).slice(2, 8) + Math.floor(Math.random() * 90 + 10); if (!await ask('비밀번호 초기화', `${m.login} 비밀번호를 아래 임시 비밀번호로 바꿀까요?\n\n${pw}\n\n바꾼 뒤 회원에게 알려주시고, 회원은 설정에서 새 비밀번호로 바꾸면 돼요.`, '바꾸기')) return; await api('members/' + m.id, 'PATCH', { pw }); try { await navigator.clipboard.writeText(pw); } catch (err) {} }
+      if (a === 'del') { if (!await ask('회원 삭제', `${m.login} 회원 계정을 지울까요? 센터 자료는 그대로 남아요.`, '삭제')) return; await api('members/' + m.id, 'DELETE'); }
+    } else {
+      const c = CEN[cb.dataset.id], a = cb.dataset.ca;
+      if (a === 'edit') { const v = await editCenter(c); if (!v) return; if (!v.name) { toast('센터명을 넣어주세요.'); return; } await api('centers/' + c.id, 'PATCH', v); }
+      if (a === 'stop') { if (!await ask('센터 중지', `${c.name} 센터를 중지할까요? 이 센터 회원은 로그인할 수 없게 되고, 자료는 그대로 남아요.`, '중지')) return; await api('centers/' + c.id, 'PATCH', { status: 'stopped' }); }
+      if (a === 'on') await api('centers/' + c.id, 'PATCH', { status: 'active' });
+      if (a === 'del') { if (!await ask('센터 삭제', `${c.name} 센터와 그 센터의 상품·판매 자료를 모두 지웁니다. 회원은 "센터 지정 대기"로 돌아가요. 되돌릴 수 없어요.`, '모두 삭제')) return; await api('centers/' + c.id, 'DELETE'); }
+    }
     await reload(); renderAll(); toast('반영했습니다.');
   } catch (err) { toast(err.message); }
 };
-function form3(c, assign) { return new Promise(r => { const d = $('#ask'), taken = new Set(D.centers.filter(x => x.status !== 'pending' && x.id !== c.id).map(x => x.brand + '|' + x.category + '|' + x.name));
-  $('#askT').textContent = assign ? `센터 지정 · ${c.login}` : `센터 변경 · ${c.login}`;
-  $('#askB').innerHTML = `<div class="form">${assign ? `<p class="hint full" style="margin:0">가입할 때 쓴 이름: <b>${esc(c.name)}</b> · 저장하면 바로 로그인할 수 있어요.</p>` : ''}
-    <div class="field full"><label>센터</label><select id="eP"><option value="">직접 입력…</option>${PRESET.map(([br, ca, ns]) => `<optgroup label="${esc(br + ' > ' + ca)}">${ns.map(n => { const k = br + '|' + ca + '|' + n; return `<option value="${esc(k)}" ${taken.has(k) ? 'disabled' : ''}>${esc(n)}${taken.has(k) ? ' (이미 지정됨)' : ''}</option>`; }).join('')}</optgroup>`).join('')}</select></div>
-    <div class="field"><label>브랜드</label><input type="text" id="eB" list="eBl" value="${esc(c.status === 'pending' ? '위플기프트' : c.brand)}"><datalist id="eBl"><option value="위플기프트"><option value="위플플라워"></datalist></div><div class="field"><label>분류</label><input type="text" id="eC" list="eCl" value="${esc(c.status === 'pending' ? '' : c.category)}" placeholder="선물 / 답례 / 플라워"><datalist id="eCl"><option value="선물"><option value="답례"><option value="플라워"></datalist></div><div class="field full"><label>센터명</label><input type="text" id="eN" value="${esc(c.name)}"></div></div>`;
-  const cur = c.brand + '|' + c.category + '|' + c.name, match = PRESET.some(([br, ca, ns]) => ns.some(n => br + '|' + ca + '|' + n === cur)); if (match) $('#eP').value = cur;
-  else { const g = norm(c.name).replace(/-/g, ''); for (const [br, ca, ns] of PRESET) for (const n of ns) { const k = br + '|' + ca + '|' + n; if (norm(n).replace(/-/g, '') === g && !taken.has(k)) $('#eP').value = k; } }
-  const fill = () => { const v = $('#eP').value; if (!v) return; const [br, ca, n] = v.split('|'); $('#eB').value = br; $('#eC').value = ca; $('#eN').value = n; }; fill(); $('#eP').onchange = fill;
-  $('#askY').textContent = assign ? '지정하고 승인' : '저장'; d.returnValue = ''; d.onclose = () => r(d.returnValue === 'yes' ? { brand: $('#eB').value.trim(), category: $('#eC').value.trim(), name: $('#eN').value.trim() } : null); d.showModal(); }); }
+function pickCenter(m) { return new Promise(r => { const d = $('#ask'); $('#askT').textContent = `센터 지정 · ${m.login}`;
+  const g = norm(m.name).replace(/-/g, ''), part = g ? D.centers.filter(c => norm(c.name).replace(/-/g, '').includes(g)) : [], guess = m.center_id || D.centers.find(c => norm(c.name).replace(/-/g, '') === g)?.id || (part.length === 1 ? part[0].id : '');
+  $('#askB').innerHTML = `<div class="form"><p class="hint full" style="margin:0">가입할 때 쓴 이름: <b>${esc(m.name)}</b> · 저장하면 이 센터 회원으로 바로 로그인할 수 있어요.</p><div class="field full"><label>센터</label><select id="eP"><option value="">센터를 고르세요</option>${centerOpts(guess)}</select></div></div>`;
+  $('#askY').textContent = '지정'; d.returnValue = ''; d.onclose = () => r(d.returnValue === 'yes' ? +$('#eP').value || null : null); d.showModal(); }); }
+function editCenter(c) { return new Promise(r => { const d = $('#ask'); $('#askT').textContent = '센터 수정';
+  $('#askB').innerHTML = `<div class="form"><div class="field"><label>브랜드</label><input type="text" id="eB" list="eBl" value="${esc(c.brand)}"><datalist id="eBl"><option value="위플기프트"><option value="위플플라워"></datalist></div><div class="field"><label>분류</label><input type="text" id="eC" list="eCl" value="${esc(c.category)}"><datalist id="eCl"><option value="선물"><option value="답례"><option value="플라워"></datalist></div><div class="field full"><label>센터명</label><input type="text" id="eN" value="${esc(c.name)}"></div></div>`;
+  $('#askY').textContent = '저장'; d.returnValue = ''; d.onclose = () => r(d.returnValue === 'yes' ? { brand: $('#eB').value.trim(), category: $('#eC').value.trim(), name: $('#eN').value.trim() } : null); d.showModal(); }); }
 
 /* ---------- 설정 ---------- */
 function renderSettings() {
@@ -846,15 +865,15 @@ function route() {
   renderScope();
 }
 function renderAll() {
-  const nm = ui.viewAs ? CEN[ui.viewAs]?.name || '' : ME.admin ? '본사 관리자' : ME.name;
+  const nm = ui.viewAs ? `${CEN[ui.viewAs]?.name || ''} · ${ui.viewLogin}` : ME.admin ? '본사 관리자' : `${ME.name} · ${ME.login}`;
   $('#chipN').textContent = nm; $('#chipI').textContent = ADM() ? '본' : (nm || '센').slice(0, 1);
   for (const el of document.querySelectorAll('.adm')) el.classList.toggle('hidden', !ADM());
   for (const el of document.querySelectorAll('.cen')) el.classList.toggle('hidden', !!ui.viewAs);
   $('#asBar').classList.toggle('hidden', !ui.viewAs);
-  if (ui.viewAs) $('#asTxt').innerHTML = `<b>${esc(CEN[ui.viewAs]?.name)}</b> 센터 시점으로 보는 중입니다. 이 센터가 로그인했을 때와 똑같은 화면이에요.`;
+  if (ui.viewAs) $('#asTxt').innerHTML = `<b>${esc(ui.viewLogin)}</b> 회원(${esc(CEN[ui.viewAs]?.name)}) 시점으로 보는 중입니다. 이 회원이 로그인했을 때와 똑같은 화면이에요.`;
   renderSales(); renderProducts(); renderUpload(); renderCenters(); renderSettings(); route();
 }
-function viewAs(id) { ui.viewAs = +id || 0; ui.year = ''; ui.from = ui.to = ''; ui.focus = ''; ui.page = ui.ppage = 1; ui.recent = null; if (ui.viewAs) location.hash = '#sales'; build(); renderAll(); window.scrollTo(0, 0); }
+function viewAs(id, login) { ui.viewAs = +id || 0; ui.viewLogin = login || ''; ui.year = ''; ui.from = ui.to = ''; ui.focus = ''; ui.page = ui.ppage = 1; ui.recent = null; if (ui.viewAs) location.hash = '#sales'; build(); renderAll(); window.scrollTo(0, 0); }
 $('#asBack').onclick = () => { viewAs(0); location.hash = '#centers'; };
 window.addEventListener('hashchange', () => { if (ME) route(); });
 let rzT; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (ME && !$('#v-sales').classList.contains('hidden')) renderSales(); }, 150); });
