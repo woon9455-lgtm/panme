@@ -539,20 +539,20 @@ $('#pUpBtn').onclick = () => $('#pFile').click();
 $('#pFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
-    let add = 0, upd = 0, nohead = true; const touched = [], diag = [];
+    let add = 0, upd = 0, nohead = true; const touched = [], diag = []; let onlyEx = 0;
     for (const rows of grid(await readFile(f))) {
       const H = findHeader(rows, [PCOLS[1][1]]); if (!H) continue;
       nohead = false; diag.push(`'${rows.sheet}' 시트 ${H.i + 1}행 머리글, 아래 ${rows.length - H.i - 1}행`); const map = PCOLS.map(([k, re]) => [k, H.h.findIndex(x => re.test(x))]).filter(x => x[1] >= 0);
       for (const r of rows.slice(H.i + 1)) {
         const o = {}; for (const [k, j] of map) o[k] = r[j];
-        const code = String(o.code ?? '').trim(); if (!code || code === 'FA01' && String(o.name).trim() === '예시 상품') continue;
+        const code = String(o.code ?? '').trim(); if (!code) continue; if (code === 'FA01' && String(o.name).trim() === '예시 상품') { onlyEx++; continue; }
         const cur = S.products[code], p = cur || { code, name: '', center: '', img: '', pkg: 0, comp: 0, work: 0, pay: 0, supply: 0, settle: 0 };
         for (const [k] of map) { if (k === 'code') continue; const v = o[k]; if (v === '' || v == null) continue; p[k] = ['name', 'center'].includes(k) ? String(v).trim() : k === 'img' ? (String(v).match(URL_RE) || [''])[0] : num(v); }
         if (!p.img && S.images[code]) p.img = S.images[code];
         if (!p.name) p.name = code; S.products[code] = p; cur ? upd++ : add++; touched.push(code);
       }
     }
-    if (!add && !upd) { toast(nohead ? '제품코드 열을 찾지 못했습니다. 첫 줄에 센터명, 제품코드, 상품명, 포장재원가… 열 이름이 있는지 확인해주세요.' : '제품코드가 채워진 행을 찾지 못했습니다 (' + diag.join(', ') + '). 파일을 보내주시면 확인해 드릴게요.'); return; }
+    if (!add && !upd) { toast(onlyEx && !nohead ? '이 파일에는 양식의 예시 줄(FA01 예시 상품)만 저장돼 있어요. 엑셀에서 고친 내용을 저장(Ctrl+S)한 뒤, 저장한 그 파일을 다시 올려주세요.' : nohead ? '제품코드 열을 찾지 못했습니다. 첫 줄에 센터명, 제품코드, 상품명, 포장재원가… 열 이름이 있는지 확인해주세요.' : '제품코드가 채워진 행을 찾지 못했습니다 (' + diag.join(', ') + '). 파일을 보내주시면 확인해 드릴게요.'); return; }
     save(); ui.recent = touched; ui.pf = 'all'; ui.pq = ''; $('#pq').value = ''; ui.ppage = 1; renderAll(); toast(`새로 ${add}개 등록, ${upd}개 수정했습니다. 아래에 방금 바뀐 상품만 보여드려요.`);
   } catch (err) { toast('파일을 읽지 못했습니다: ' + err.message); }
 };
