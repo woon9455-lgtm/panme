@@ -507,9 +507,23 @@ $('#fSave').onclick = e => {
 $('#fDel').onclick = async () => { $('#dlg').close(); if (await ask('상품 삭제', `${editing.code} ${editing.name} 상품을 삭제할까요? 판매 자료는 남지만 금액 계산에서 빠집니다.`, '삭제')) { delete S.products[editing.code]; save(); renderAll(); toast('삭제했습니다.'); } };
 
 /* ---------- 엑셀 읽기 ---------- */
+/* 엑셀이 넣은 빈 연결(예: xl/persons/person.xml)이 없을 때 빈 파일을 채워 다시 읽음 */
+function readXlsx(u8) {
+  let data = u8;
+  for (let i = 0; i < 6; i++) {
+    try { return XLSX.read(data, { type: 'array' }); }
+    catch (e) {
+      const m = /Cannot find file (\S+) in zip/.exec(e.message || ''); if (!m) throw e;
+      const c = XLSX.CFB.read(data, { type: 'array' }), path = m[1].replace(/^\/?/, '/');
+      const body = /person/i.test(path) ? '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><personList xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"/>' : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><x/>';
+      XLSX.CFB.utils.cfb_add(c, path, new TextEncoder().encode(body)); data = XLSX.CFB.write(c, { type: 'array', fileType: 'zip' });
+    }
+  }
+  return XLSX.read(data, { type: 'array' });
+}
 function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { try {
   let wb; if (/\.(csv|txt)$/i.test(file.name)) { const u8 = new Uint8Array(r.result); let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(u8); } catch (e) { t = new TextDecoder('euc-kr').decode(u8); } wb = XLSX.read(t.replace(/^\ufeff/, ''), { type: 'string', raw: true }); }
-  else wb = XLSX.read(r.result, { type: 'array' }); res(wb); } catch (e) { rej(e); } }; r.onerror = rej; r.readAsArrayBuffer(file); }); }
+  else wb = readXlsx(new Uint8Array(r.result)); res(wb); } catch (e) { rej(e); } }; r.onerror = rej; r.readAsArrayBuffer(file); }); }
 function fixRef(ws) { let r0 = 1e9, c0 = 1e9, r1 = -1, c1 = -1; for (const k of Object.keys(ws)) { if (k[0] === '!') continue; const a = XLSX.utils.decode_cell(k); if (a.r < r0) r0 = a.r; if (a.c < c0) c0 = a.c; if (a.r > r1) r1 = a.r; if (a.c > c1) c1 = a.c; } if (r1 >= 0) ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: r1, c: c1 } }); }
 function grid(wb) { const out = []; for (const n of wb.SheetNames) { const ws = wb.Sheets[n]; fixRef(ws); const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true }); rows.sheet = n; out.push(rows); } return out; }
 const norm = s => String(s ?? '').replace(/\s/g, '');
