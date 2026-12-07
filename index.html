@@ -213,6 +213,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
       <input type="search" id="pq" placeholder="상품명·코드 검색" class="grow" style="max-width:300px">
       <span class="hint grow" id="imgInfo"></span>
     </div>
+    <div id="recentNote" class="note blue hidden" style="margin:0 20px 12px"><span id="recentTxt"></span><button class="btn sm" id="recentAll">전체 상품 보기</button></div>
     <div class="tw" id="ptbl"></div>
     <div class="pager" id="pg2"></div>
   </div>
@@ -463,6 +464,8 @@ function renderProducts() {
   let list = Object.values(S.products);
   if (ui.pf === 'nocost') list = list.filter(p => !unit(p).hasCost);
   if (ui.pf === 'noimg') list = list.filter(p => !p.img);
+  const rec = ui.recent && ui.recent.length ? new Set(ui.recent) : null; if (rec) list = list.filter(p => rec.has(p.code));
+  $('#recentNote').classList.toggle('hidden', !rec); if (rec) $('#recentTxt').textContent = `엑셀로 방금 등록·수정한 ${rec.size}개 상품만 보는 중입니다.`;
   if (q) list = list.filter(p => (p.code + ' ' + p.name).toLowerCase().includes(q));
   const ps = ui.psort, P = (l, k, c) => sth(l, k, ps, c);
   sortBy(list, ps, (p, k) => { if (k === 'code' || k === 'name') return p[k]; const u = unit(p); if (k === 'supply' || k === 'settle') return u[k]; if (!u.hasCost) return null; return k === 'rate' ? (u.settle ? u.profit / u.settle : null) : u[k]; });
@@ -504,7 +507,9 @@ $('#fSave').onclick = e => {
 $('#fDel').onclick = async () => { $('#dlg').close(); if (await ask('상품 삭제', `${editing.code} ${editing.name} 상품을 삭제할까요? 판매 자료는 남지만 금액 계산에서 빠집니다.`, '삭제')) { delete S.products[editing.code]; save(); renderAll(); toast('삭제했습니다.'); } };
 
 /* ---------- 엑셀 읽기 ---------- */
-function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { try { const wb = XLSX.read(r.result, { type: 'array' }); res(wb); } catch (e) { rej(e); } }; r.onerror = rej; r.readAsArrayBuffer(file); }); }
+function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { try {
+  let wb; if (/\.(csv|txt)$/i.test(file.name)) { const u8 = new Uint8Array(r.result); let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(u8); } catch (e) { t = new TextDecoder('euc-kr').decode(u8); } wb = XLSX.read(t.replace(/^\ufeff/, ''), { type: 'string', raw: true }); }
+  else wb = XLSX.read(r.result, { type: 'array' }); res(wb); } catch (e) { rej(e); } }; r.onerror = rej; r.readAsArrayBuffer(file); }); }
 function grid(wb) { const out = []; for (const n of wb.SheetNames) out.push(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: true })); return out; }
 const norm = s => String(s ?? '').replace(/\s/g, '');
 function findHeader(rows, need) { for (let i = 0; i < Math.min(rows.length, 30); i++) { const h = rows[i].map(norm); const idx = need.map(re => h.findIndex(x => re.test(x))); if (idx[0] >= 0) return { i, h, idx }; } return null; }
@@ -533,20 +538,21 @@ $('#pUpBtn').onclick = () => $('#pFile').click();
 $('#pFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
-    let add = 0, upd = 0;
+    let add = 0, upd = 0, nohead = true; const touched = [];
     for (const rows of grid(await readFile(f))) {
       const H = findHeader(rows, [PCOLS[1][1]]); if (!H) continue;
-      const map = PCOLS.map(([k, re]) => [k, H.h.findIndex(x => re.test(x))]).filter(x => x[1] >= 0);
+      nohead = false; const map = PCOLS.map(([k, re]) => [k, H.h.findIndex(x => re.test(x))]).filter(x => x[1] >= 0);
       for (const r of rows.slice(H.i + 1)) {
         const o = {}; for (const [k, j] of map) o[k] = r[j];
-        const code = String(o.code ?? '').trim(); if (!code) continue;
+        const code = String(o.code ?? '').trim(); if (!code || code === 'FA01' && String(o.name).trim() === '예시 상품') continue;
         const cur = S.products[code], p = cur || { code, name: '', center: '', img: '', pkg: 0, comp: 0, work: 0, pay: 0, supply: 0, settle: 0 };
         for (const [k] of map) { if (k === 'code') continue; const v = o[k]; if (v === '' || v == null) continue; p[k] = ['name', 'center'].includes(k) ? String(v).trim() : k === 'img' ? (String(v).match(URL_RE) || [''])[0] : num(v); }
         if (!p.img && S.images[code]) p.img = S.images[code];
-        if (!p.name) p.name = code; S.products[code] = p; cur ? upd++ : add++;
+        if (!p.name) p.name = code; S.products[code] = p; cur ? upd++ : add++; touched.push(code);
       }
     }
-    save(); renderAll(); toast(add + upd ? `새로 ${add}개 등록, ${upd}개 수정했습니다.` : '제품코드 열을 찾지 못했습니다. 엑셀 양식을 확인해주세요.');
+    if (!add && !upd) { toast(nohead ? '제품코드 열을 찾지 못했습니다. 첫 줄에 센터명, 제품코드, 상품명, 포장재원가… 열 이름이 있는지 확인해주세요.' : '제품코드가 채워진 행이 없습니다.'); return; }
+    save(); ui.recent = touched; ui.pf = 'all'; ui.pq = ''; $('#pq').value = ''; ui.ppage = 1; renderAll(); toast(`새로 ${add}개 등록, ${upd}개 수정했습니다. 아래에 방금 바뀐 상품만 보여드려요.`);
   } catch (err) { toast('파일을 읽지 못했습니다: ' + err.message); }
 };
 
@@ -630,10 +636,11 @@ $('#chart').onclick = e => { const k = e.target.closest('.col')?.dataset.k; if (
 $('#tbl').onclick = e => { const sh = e.target.closest('th[data-s]'); if (sh) { toggleSort(ui.sort, sh.dataset.s); ui.page = 1; renderSales(); return; } const tr = e.target.closest('tr'); if (!tr) return; if (tr.dataset.k) { ui.focus = tr.dataset.k; ui.mode = 'code'; ui.page = 1; renderSales(); } else if (tr.dataset.c && S.products[tr.dataset.c]) openEdit(tr.dataset.c); };
 $('#pg1').onclick = e => { const p = e.target.dataset.p1; if (p) { ui.page = +p; renderSales(); } };
 $('#pg2').onclick = e => { const p = e.target.dataset.p2; if (p) { ui.ppage = +p; renderProducts(); } };
-$('#pFilter').onclick = e => { const f = e.target.closest('button')?.dataset.f; if (f) { ui.pf = f; ui.ppage = 1; renderProducts(); } };
-$('#pq').oninput = e => { ui.pq = e.target.value; ui.ppage = 1; renderProducts(); };
+$('#pFilter').onclick = e => { const f = e.target.closest('button')?.dataset.f; if (f) { ui.pf = f; ui.recent = null; ui.ppage = 1; renderProducts(); } };
+$('#pq').oninput = e => { ui.pq = e.target.value; ui.recent = null; ui.ppage = 1; renderProducts(); };
 $('#ptbl').onclick = e => { const sh = e.target.closest('th[data-s]'); if (sh) { toggleSort(ui.psort, sh.dataset.s); ui.ppage = 1; renderProducts(); return; } const c = e.target.dataset.edit; if (c) openEdit(c); };
 $('#addBtn').onclick = () => openEdit(null);
+$('#recentAll').onclick = () => { ui.recent = null; renderProducts(); };
 $('#costNote').onclick = e => { if (e.target.id === 'goNc') { ui.pf = 'nocost'; ui.ppage = 1; renderProducts(); } };
 const drop = $('#drop');
 drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
