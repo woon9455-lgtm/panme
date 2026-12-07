@@ -447,9 +447,9 @@ function renderScope() {
   ${Object.keys(tree).length ? `<div class="tree">${Object.entries(tree).map(([b, cats]) => Object.entries(cats).map(([c, list], i) => `
     ${i === 0 ? `<div class="tb" style="grid-row:span ${Object.keys(cats).length}">${esc(b)}</div>` : ''}
     <div class="tc">${esc(c)}</div>
-    <div class="tn">${list.map(x => !x.id ? `<span class="pick" style="color:var(--sub);cursor:default" title="아직 이 센터로 지정된 계정이 없어요">${esc(x.name)} <small>미가입</small></span>` : `<button class="pick ${on('center', x.id)}" data-t="center" data-v="${x.id}">${esc(x.name)}${x.status === 'stopped' ? ' <small>중지</small>' : ''}</button>`).join('')}</div>`).join('')).join('')}</div>` : '<div class="card-b hint">아직 사용 중인 센터가 없습니다. 센터관리에서 센터를 만들고 가입 신청을 승인해주세요.</div>'}`;
+    <div class="tn">${list.map(x => !x.id ? `<button class="pick" data-none="1">${esc(x.name)}</button>` : `<button class="pick ${on('center', x.id)}" data-t="center" data-v="${x.id}">${esc(x.name)}${x.status === 'stopped' ? ' <small>중지</small>' : ''}</button>`).join('')}</div>`).join('')).join('')}</div>` : '<div class="card-b hint">아직 사용 중인 센터가 없습니다. 센터관리에서 센터를 만들고 가입 신청을 승인해주세요.</div>'}`;
 }
-$('#scope').onclick = e => { const b = e.target.closest('.pick'); if (!b) return; ui.scope = { t: b.dataset.t, v: b.dataset.v }; localStorage.setItem('cs.center', b.dataset.v); ui.year = ''; ui.focus = ''; ui.from = ui.to = ''; ui.page = ui.ppage = 1; ui.recent = null; build(); renderAll(); };
+$('#scope').onclick = e => { const b = e.target.closest('.pick'); if (!b) return; if (b.dataset.none) { toast('이 센터로 지정된 계정이 아직 없어서 볼 자료가 없어요.'); return; } ui.scope = { t: b.dataset.t, v: b.dataset.v }; localStorage.setItem('cs.center', b.dataset.v); ui.year = ''; ui.focus = ''; ui.from = ui.to = ''; ui.page = ui.ppage = 1; ui.recent = null; build(); renderAll(); };
 
 /* ---------- 계산 ---------- */
 function unit(p) {
