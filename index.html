@@ -52,6 +52,7 @@ h1:has(+.lede){margin-bottom:4px}
 .seg{display:inline-flex;background:var(--soft);border:1px solid var(--line);padding:3px}
 .seg button{border:0;background:none;padding:7px 16px;font-weight:700;color:var(--sub);cursor:pointer;min-height:34px}
 .seg button.on{background:var(--panel);color:var(--blue);box-shadow:inset 0 0 0 1px var(--line)}
+.seg button small{font-weight:500;opacity:.75;margin-left:2px;font-size:12px}
 .field{display:flex;flex-direction:column;gap:5px}
 .field label{font-size:13px;font-weight:600;color:var(--sub)}
 input[type=text],input[type=password],input[type=number],input[type=date],input[type=month],input[type=search],select{height:40px;border:1px solid var(--line);background:var(--panel);padding:0 11px;font-size:15px}
@@ -314,7 +315,7 @@ th.ck,td.ck{width:38px;text-align:center;padding-left:8px;padding-right:4px}td.c
       <input type="file" id="pFile" accept=".xls,.xlsx,.csv" hidden><input type="file" id="iFile" accept=".xls,.xlsx,.csv" hidden>
     </div>
     <div class="card-b bar">
-      <div class="seg" id="pFilter"><button data-f="all" class="on">전체</button><button data-f="nocost">원가 미입력</button><button data-f="noimg">이미지 없음</button></div>
+      <div class="seg" id="pFilter"></div>
       <select id="pCat" aria-label="카테고리" style="max-width:260px"></select>
       <input type="search" id="pq" placeholder="상품명·코드 검색" class="grow" style="max-width:300px">
       <span class="hint grow" id="imgInfo"></span>
@@ -412,7 +413,7 @@ let ME = null;       // 로그인한 사람
 let S = { settings: { rate: 5, aov: 30000 }, products: {}, sales: {}, images: {} };   // 현재 범위로 만든 화면용 데이터
 let CEN = {};
 const ADM = () => ME.admin && !ui.viewAs;        // id -> 센터
-let ui = { unit: 'month', from: '', to: '', focus: '', q: '', page: 1, pq: '', pf: 'all', ppage: 1, sort: { k: 'settle', d: -1 }, psort: { k: 'code', d: 1 }, metric: 'settle', psel: new Set(), viewAs: 0, scope: { t: 'center', v: localStorage.getItem('cs.center') || '' }, year: '', recent: null };
+let ui = { unit: 'month', from: '', to: '', focus: '', q: '', page: 1, pq: '', pf: 'done', ppage: 1, sort: { k: 'settle', d: -1 }, psort: { k: 'code', d: 1 }, metric: 'settle', psel: new Set(), viewAs: 0, scope: { t: 'center', v: localStorage.getItem('cs.center') || '' }, year: '', recent: null };
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3200); }
 function pickSheets(tables) { return new Promise(r => { const d = $('#pickS');
@@ -633,12 +634,14 @@ $('#xlsT').onclick = () => { try { const ws = XLSX.utils.aoa_to_sheet(tableData(
 
 /* ---------- 상품관리 ---------- */
 function renderProducts() {
-  for (const b of $('#pFilter').children) b.classList.toggle('on', b.dataset.f === ui.pf);
   if (needPick()) { $('#ptbl').innerHTML = pickMsg(); $('#pg2').innerHTML = ''; $('#imgInfo').textContent = ''; $('#recentNote').classList.add('hidden'); return; }
   const q = ui.pq.trim().toLowerCase();
   let list = Object.values(S.products);
-  if (ui.pf === 'nocost') list = list.filter(p => !unit(p).hasCost);
-  if (ui.pf === 'noimg') list = list.filter(p => !p.img);
+  // 등록완료(이미지 있음)를 먼저, 이미지가 생기면 자동으로 등록완료로 옮겨감
+  const PF = [['done', '등록완료', p => !!p.img], ['noimg', '이미지 없음', p => !p.img], ['nocost', '원가 미입력', p => !unit(p).hasCost], ['all', '전체', () => true]], base = Object.values(S.products);
+  if (!PF.some(f => f[0] === ui.pf)) ui.pf = 'done';
+  $('#pFilter').innerHTML = PF.map(([k, l, fn]) => `<button data-f="${k}" class="${ui.pf === k ? 'on' : ''}">${l} <small>${won(base.filter(fn).length)}</small></button>`).join('');
+  list = list.filter(PF.find(f => f[0] === ui.pf)[2]);
   const rec = ui.recent && ui.recent.length ? new Set(ui.recent) : null; if (rec) list = list.filter(p => rec.has(p.key));
   $('#recentNote').classList.toggle('hidden', !rec); if (rec) $('#recentTxt').textContent = `엑셀로 방금 등록·수정한 ${rec.size}개 상품만 보는 중입니다.`;
   $('#catList').innerHTML = [...new Set(D.products.map(p => p.cat).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">`).join('');
