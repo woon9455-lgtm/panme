@@ -101,6 +101,14 @@ td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;vertic
 td.name{white-space:normal;min-width:220px;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
 tbody tr:hover td{background:var(--soft)}
 tr.click{cursor:pointer}
+td.ed{cursor:text;position:relative}
+td.ed:hover{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blue) 55%,transparent)}
+td.ed.editing{padding:0;box-shadow:inset 0 0 0 2px var(--blue);background:var(--panel)!important}
+td.ed.editing input{width:100%;min-width:70px;height:100%;min-height:40px;border:0;background:none;padding:0 10px;text-align:inherit;font:inherit;font-variant-numeric:tabular-nums;outline:none;box-shadow:none}
+td.ed.name.editing input{min-width:220px;text-align:left}
+td.ed.saving{color:var(--sub)}
+td.ed.saved{animation:saved 1.2s ease-out}
+@keyframes saved{from{background:var(--blue-soft)}to{background:transparent}}
 tfoot td{font-weight:800;background:var(--soft);border-top:2px solid var(--ink);border-bottom:0}
 .pos{color:var(--green);font-weight:700}.neg{color:var(--red);font-weight:700}
 .muted{color:var(--sub)}
@@ -294,6 +302,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
       <input type="search" id="pq" placeholder="상품명·코드 검색" class="grow" style="max-width:300px">
       <span class="hint grow" id="imgInfo"></span>
     </div>
+    <p class="hint" id="edHint" style="margin:-4px 20px 10px">파란 테두리가 생기는 칸은 눌러서 바로 고칠 수 있어요. Enter는 저장하고 아랫줄로, Tab은 옆 칸으로, Esc는 취소예요. 사진주소와 삭제는 상세에서 해요.</p>
     <div id="recentNote" class="note blue hidden" style="margin:0 20px 12px"><span id="recentTxt"></span><button class="btn sm" id="recentAll">전체 상품 보기</button></div>
     <div class="tw" id="ptbl"></div>
     <div class="pager" id="pg2"></div>
@@ -591,7 +600,8 @@ function renderProducts() {
   $('#ptbl').innerHTML = list.length ? `<table><thead><tr><th class="grp" colspan="4"></th><th class="grp g1 vs" colspan="6">원가</th><th class="grp g2 vs" colspan="2">센터</th><th class="grp g3 vs" colspan="2">수익</th><th class="grp g4 vs" colspan="2">작업비</th><th class="grp vs"></th></tr>
   <tr><th>사진</th>${P('센터명', 'center')}${P('제품코드', 'code')}${P('상품명', 'name')}${P('포장재원가', 'pkg', 'g1 vs')}${P('구성품금액', 'comp', 'g1')}${P('구성품금액합계', 'sum', 'g1')}${P('포장재비', 'fee', 'g1')}${P('시스템작업비', 'work', 'g1')}${P('시스템원가', 'cost', 'g1')}${P('센터공급가', 'supply', 'g2 vs')}${P('센터정산액', 'settle', 'g2')}${P('시스템수익', 'profit', 'g3 vs')}${P('수익율', 'rate', 'g3')}${P('지급부업비', 'pay', 'g4 vs')}${P('부업비차액', 'diff', 'g4')}<th class="vs"></th></tr></thead>
   <tbody>${v.map(p => { const u = unit(p), ok = u.hasCost, d = x => ok ? won(x) : '<span class="muted">–</span>';
-    return `<tr><td class="c">${img(p.img)}</td><td class="c">${esc(p.center || '–')}</td><td class="c"><b>${esc(p.code)}</b></td><td class="l name">${esc(p.name)}${ok ? '' : ' <span class="pill warn">원가 미입력</span>'}</td><td>${d(u.pkg)}</td><td>${d(u.comp)}</td><td>${d(u.sum)}</td><td>${d(u.fee)}</td><td>${d(u.work)}</td><td>${d(u.cost)}</td><td>${won(u.supply)}</td><td><b>${won(u.settle)}</b></td><td class="${ok ? (u.profit >= 0 ? 'pos' : 'neg') : ''}">${d(u.profit)}</td><td>${ok && u.settle ? pct(u.profit / u.settle) : '<span class="muted">–</span>'}</td><td>${d(u.pay)}</td><td class="${ok && u.diff < 0 ? 'neg' : ''}">${d(u.diff)}</td><td><button class="btn sm" data-edit="${esc(p.key)}">수정</button></td></tr>`; }).join('')}</tbody></table>`
+    const e = (f, html, c = '') => `<td class="ed ${c}" data-k="${esc(p.key)}" data-f="${f}" tabindex="-1">${html}</td>`, z = f => num(p[f]) ? won(p[f]) : '<span class="muted">–</span>';
+    return `<tr><td class="c">${img(p.img)}</td><td class="c">${esc(p.center || '–')}</td><td class="c"><b>${esc(p.code)}</b></td>${e('name', esc(p.name) + (ok ? '' : ' <span class="pill warn">원가 미입력</span>'), 'l name')}${e('pkg', z('pkg'))}${e('comp', z('comp'))}<td>${d(u.sum)}</td><td>${d(u.fee)}</td>${e('work', z('work'))}<td>${d(u.cost)}</td>${e('supply', z('supply'))}${e('settle', '<b>' + won(u.settle) + '</b>')}<td class="${ok ? (u.profit >= 0 ? 'pos' : 'neg') : ''}">${d(u.profit)}</td><td>${ok && u.settle ? pct(u.profit / u.settle) : '<span class="muted">–</span>'}</td>${e('pay', z('pay'))}<td class="${ok && u.diff < 0 ? 'neg' : ''}">${d(u.diff)}</td><td><button class="btn sm" data-edit="${esc(p.key)}">상세</button></td></tr>`; }).join('')}</tbody></table>`
     : `<div class="empty"><strong>${all.length ? '조건에 맞는 상품이 없습니다' : esc(scopeLabel()) + '에 등록된 상품이 없습니다'}</strong>${all.length ? '' : '엑셀 양식에 맞춰 올리거나 개별 등록을 눌러주세요. 판매현황 엑셀을 올릴 때 자동 등록할 수도 있어요.'}</div>`;
   $('#pg2').innerHTML = pager(pages, ui.ppage, 'p2');
   vlines($('#ptbl table'));
@@ -894,7 +904,51 @@ $('#pg1').onclick = e => { const p = e.target.dataset.p1; if (p) { ui.page = +p;
 $('#pg2').onclick = e => { const p = e.target.dataset.p2; if (p) { ui.ppage = +p; renderProducts(); } };
 $('#pFilter').onclick = e => { const f = e.target.closest('button')?.dataset.f; if (f) { ui.pf = f; ui.recent = null; ui.ppage = 1; renderProducts(); } };
 $('#pq').oninput = e => { ui.pq = e.target.value; ui.recent = null; ui.ppage = 1; renderProducts(); };
-$('#ptbl').onclick = e => { const sh = e.target.closest('th[data-s]'); if (sh) { toggleSort(ui.psort, sh.dataset.s); ui.ppage = 1; renderProducts(); return; } const c = e.target.dataset.edit; if (c) openEdit(c); };
+$('#ptbl').onclick = e => { const sh = e.target.closest('th[data-s]'); if (sh) { toggleSort(ui.psort, sh.dataset.s); ui.ppage = 1; renderProducts(); return; } const c = e.target.dataset.edit; if (c) { openEdit(c); return; }
+  const td = e.target.closest('td.ed'); if (!td || td.classList.contains('editing') || e.target.closest('.th')) return;
+  const k = td.dataset.k, f = td.dataset.f; Promise.resolve(cellBusy).then(() => { const n = cellOf(k, f); if (n && !n.classList.contains('editing')) startCell(n); }); };
+let cellBusy = null;
+/* 상품 표에서 칸을 눌러 바로 고치기 */
+const cellOf = (k, f) => $('#ptbl').querySelector(`td.ed[data-k="${CSS.escape(k)}"][data-f="${f}"]`);
+function startCell(td) {
+  const p = S.products[td.dataset.k], f = td.dataset.f; if (!p) return;
+  const v = f === 'name' ? p.name : (num(p[f]) ? String(num(p[f])) : '');
+  td.classList.add('editing'); td.innerHTML = `<input type="text" ${f === 'name' ? '' : 'inputmode="decimal"'} aria-label="${esc(p.code)} ${f}">`;
+  const inp = td.firstChild; inp.value = v; inp.focus(); inp.select();
+  let done = false;
+  const finish = async (move) => {
+    if (done) return; done = true;
+    const cells = [...$('#ptbl').querySelectorAll('td.ed')], i = cells.indexOf(td), row = td.parentElement, rows = [...row.parentElement.children];
+    let next = null;
+    if (move === 'tab' || move === 'back') next = cells[i + (move === 'tab' ? 1 : -1)];
+    if (move === 'down') { const r = rows[rows.indexOf(row) + 1]; next = r && r.querySelector(`td.ed[data-f="${f}"]`); }
+    const nk = next && [next.dataset.k, next.dataset.f];
+    if (move !== 'cancel') { cellBusy = saveCell(p, f, inp.value, td); await cellBusy; cellBusy = null; }
+    else { const sl = $('#ptbl').scrollLeft; renderProducts(); $('#ptbl').scrollLeft = sl; }
+    if (nk) { const n = cellOf(...nk); if (n) startCell(n); }
+  };
+  inp.onkeydown = ev => {
+    if (ev.isComposing) return;
+    if (ev.key === 'Enter') { ev.preventDefault(); finish('down'); }
+    else if (ev.key === 'Tab') { ev.preventDefault(); finish(ev.shiftKey ? 'back' : 'tab'); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); finish('cancel'); }
+  };
+  inp.onblur = () => finish();
+}
+async function saveCell(p, f, raw, td) {
+  const val = f === 'name' ? raw.trim() : num(raw), before = f === 'name' ? p.name : num(p[f]);
+  const tw = $('#ptbl'), sl = tw.scrollLeft;
+  if (f === 'name' && !val) { toast('상품명은 비워둘 수 없어요.'); renderProducts(); tw.scrollLeft = sl; return; }
+  if (val === before) { renderProducts(); tw.scrollLeft = sl; return; }
+  const row = D.products.find(x => x.center_id === p.cid && x.code === p.code);
+  const item = { code: p.code, name: p.name, img: p.img || '', pkg: num(p.pkg), comp: num(p.comp), work: num(p.work), pay: num(p.pay), supply: num(p.supply), settle: num(p.settle), [f]: val };
+  td.classList.remove('editing'); td.classList.add('saving'); td.textContent = f === 'name' ? val : won(val);
+  if (row) row[f] = val; build(); 
+  try { await api('products', 'PUT', { center_id: p.cid, items: [item] }); }
+  catch (err) { if (row) row[f] = before; build(); toast('저장하지 못했습니다: ' + err.message); }
+  renderProducts(); tw.scrollLeft = sl;
+  const c = cellOf(p.key, f); if (c) { c.classList.add('saved'); setTimeout(() => c.classList.remove('saved'), 1300); }
+}
 $('#addBtn').onclick = () => openEdit(null);
 $('#recentAll').onclick = () => { ui.recent = null; renderProducts(); };
 $('#costNote').onclick = e => { if (e.target.id === 'goNc') { ui.pf = 'nocost'; ui.ppage = 1; } };
