@@ -322,8 +322,8 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
     <div class="pager" id="pg2"></div>
   </div>
   <div class="card"><div class="card-b formula">
-    <b>계산식</b> · 구성품금액합계 = 포장재원가 + 구성품금액 · 카톤비 = 직접 넣은 값 (비어 있으면 구성품금액합계 × 원당적용비율) · 시스템원가 = 구성품금액합계 + 카톤비 + 시스템작업비 ·
-    시스템수익 = 센터정산액 − 시스템원가 · 수익율 = 시스템수익 ÷ 센터정산액 · 부업비차액 = 지급부업비 − 시스템작업비
+    <b>계산식</b> · 구성품금액합계 = 포장재원가 + 구성품금액 · 카톤비 = 직접 넣은 값 (비어 있으면 구성품금액합계 × 원당적용비율) · 시스템원가 = 구성품금액합계 + 카톤비 + 시스템부업비 ·
+    시스템수익 = 센터정산액 − 시스템원가 · 수익율 = 시스템수익 ÷ 센터정산액 · 부업비차액 = 지급부업비 − 시스템부업비
   </div></div>
 </section>
 
@@ -371,7 +371,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
       <div class="field"><label for="fPkg">포장재원가</label><input type="number" id="fPkg"></div>
       <div class="field"><label for="fComp">구성품금액</label><input type="number" id="fComp"></div>
       <div class="field"><label for="fFee">카톤비 <span class="hint">비우면 비율로 계산</span></label><input type="number" id="fFee"></div>
-      <div class="field"><label for="fWork">시스템작업비</label><input type="number" id="fWork"></div>
+      <div class="field"><label for="fWork">시스템부업비</label><input type="number" id="fWork"></div>
       <div class="field"><label for="fPay">지급부업비</label><input type="number" id="fPay"></div>
       <div class="field"><label for="fSupply">센터공급가</label><input type="number" id="fSupply"></div>
       <div class="field"><label for="fSettle">센터정산액</label><input type="number" id="fSettle"></div>
@@ -505,7 +505,7 @@ function periodRows() {
 const label = k => ui.unit === 'year' ? k + '년' : k.slice(0, 4) + '.' + k.slice(5);
 const short = v => Math.abs(v) >= 1e8 ? (v / 1e8).toFixed(1).replace(/\.0$/, '') + '억' : Math.abs(v) >= 1e4 ? Math.round(v / 1e4).toLocaleString('ko-KR') + '만' : won(v);
 const METRICS = [['settle', '센터정산액', '원'], ['qty', '판매수량', '개'], ['cost', '원가', '원'], ['profit', '수익', '원'], ['work', '작업비', '원'], ['pay', '부업비', '원']];
-const MDESC = { settle: '센터정산액', qty: '판매수량', cost: '시스템원가 (원가 입력 상품)', profit: '시스템수익 (원가 입력 상품)', work: '시스템작업비 (원가 입력 상품)', pay: '지급부업비 (원가 입력 상품)' };
+const MDESC = { settle: '센터정산액', qty: '판매수량', cost: '시스템원가 (원가 입력 상품)', profit: '시스템수익 (원가 입력 상품)', work: '시스템부업비 (원가 입력 상품)', pay: '지급부업비 (원가 입력 상품)' };
 
 /* ---------- 정렬 · 세로 구분선 ---------- */
 function sth(label, key, st, cls = '') { const on = st.k === key; return `<th class="sort ${cls} ${on ? 'on' : ''}" data-s="${key}">${label}<i>${on ? (st.d > 0 ? '▲' : '▼') : '▲▼'}</i></th>`; }
@@ -548,7 +548,7 @@ function renderSales() {
     ['시스템원가', anyCost ? won(tot.cost) + '원' : '–', anyCost ? '<small>원가 입력 상품 기준</small>' : '<small>원가 미입력</small>'],
     ['시스템수익', anyCost ? won(tot.profit) + '원' : '–', anyCost ? `<small class="${tot.profit >= 0 ? 'up' : 'down'}">수익율 ${pct(tot.profit / tot.cSettle)}</small>` : '<small>원가 미입력</small>'],
     ['지급작업비', anyCost ? won(tot.pay) + '원' : '–', '<small>지급부업비 × 수량</small>'],
-    ['부업비차액', anyCost ? won(tot.diff) + '원' : '–', '<small>지급작업비 − 시스템작업비</small>'],
+    ['부업비차액', anyCost ? won(tot.diff) + '원' : '–', '<small>지급작업비 − 시스템부업비</small>'],
   ].map(([t, v, s, c]) => `<div class="kpi ${c || ''}"><span>${t}</span><strong>${v}</strong><div class="s">${s}</div></div>`).join('');
   const nc = tot.noCost.size, ms = tot.missing.size, cn = $('#costNote');
   if (nc || ms) { cn.classList.remove('hidden'); cn.innerHTML = `<span>${nc ? `이 기간에 팔린 상품 중 <b>${nc}개</b>는 원가(포장재원가·구성품금액·작업비)가 비어 있어 원가·수익 계산에서 빠졌습니다.` : ''} ${ms ? `<b>${ms}개</b> 코드는 상품관리에 등록되지 않았습니다.` : ''}</span><a class="btn sm" href="#products" id="goNc">상품관리에서 입력</a>`; }
@@ -599,7 +599,7 @@ function renderSales() {
   const cell = (v, ok = true) => ok ? won(v) : '<span class="muted">–</span>';
   const money = (a, ok) => `<td>${cell(a.pkg, ok)}</td><td>${cell(a.comp, ok)}</td><td>${cell(a.sum, ok)}</td><td>${cell(a.fee, ok)}</td><td>${cell(a.work, ok)}</td><td>${cell(a.cost, ok)}</td><td><b>${won(a.settle)}</b></td><td class="${ok ? (a.profit >= 0 ? 'pos' : 'neg') : ''}">${cell(a.profit, ok)}</td><td>${ok ? pct(a.profit / (a.cSettle || a.settle)) : '<span class="muted">–</span>'}</td><td>${cell(a.pay, ok)}</td><td class="${ok && a.diff < 0 ? 'neg' : ''}">${cell(a.diff, ok)}</td>`;
   const st = ui.sort, S2 = (l, k, c) => sth(l, k, st, c);
-  const head2 = S2('포장재원가', 'pkg', 'g1 vs') + S2('구성품금액', 'comp', 'g1') + S2('구성품금액합계', 'sum', 'g1') + S2('카톤비', 'fee', 'g1') + S2('시스템작업비', 'work', 'g1') + S2('시스템원가', 'cost', 'g1') + S2('센터정산액', 'settle', 'g2 vs') + S2('시스템수익', 'profit', 'g3 vs') + S2('수익율', 'rate', 'g3') + S2('지급작업비', 'pay', 'g4 vs') + S2('부업비차액', 'diff', 'g4');
+  const head2 = S2('포장재원가', 'pkg', 'g1 vs') + S2('구성품금액', 'comp', 'g1') + S2('구성품금액합계', 'sum', 'g1') + S2('카톤비', 'fee', 'g1') + S2('시스템부업비', 'work', 'g1') + S2('시스템원가', 'cost', 'g1') + S2('센터정산액', 'settle', 'g2 vs') + S2('시스템수익', 'profit', 'g3 vs') + S2('수익율', 'rate', 'g3') + S2('지급작업비', 'pay', 'g4 vs') + S2('부업비차액', 'diff', 'g4');
   const grp = (n, m) => `<tr><th class="grp" colspan="${n}"></th><th class="grp vs" colspan="${m}"></th><th class="grp g1 vs" colspan="6">원가</th><th class="grp g2 vs">정산</th><th class="grp g3 vs" colspan="2">수익</th><th class="grp g4 vs" colspan="2">작업비</th></tr>`;
   const q = ui.q.trim().toLowerCase();
   const fk = ui.focus && sel.includes(ui.focus) ? ui.focus : '', fsel = fk ? [fk] : sel, ftot = fk ? per[fk] : tot;
@@ -650,7 +650,7 @@ function renderProducts() {
   const per = 50, pages = Math.max(1, Math.ceil(list.length / per)); ui.ppage = Math.min(ui.ppage, pages);
   const v = list.slice((ui.ppage - 1) * per, ui.ppage * per);
   $('#ptbl').innerHTML = list.length ? `<table><thead><tr><th class="grp" colspan="5"></th><th class="grp g1 vs" colspan="6">원가</th><th class="grp g2 vs" colspan="2">센터</th><th class="grp g3 vs" colspan="2">수익</th><th class="grp g4 vs" colspan="2">작업비</th><th class="grp vs"></th></tr>
-  <tr><th>사진</th>${P('센터명', 'center')}${P('제품코드', 'code')}${P('상품명', 'name')}${P('카테고리', 'cat')}${P('포장재원가', 'pkg', 'g1 vs')}${P('구성품금액', 'comp', 'g1')}${P('구성품금액합계', 'sum', 'g1')}${P('카톤비', 'fee', 'g1')}${P('시스템작업비', 'work', 'g1')}${P('시스템원가', 'cost', 'g1')}${P('센터공급가', 'supply', 'g2 vs')}${P('센터정산액', 'settle', 'g2')}${P('시스템수익', 'profit', 'g3 vs')}${P('수익율', 'rate', 'g3')}${P('지급부업비', 'pay', 'g4 vs')}${P('부업비차액', 'diff', 'g4')}<th class="vs"></th></tr></thead>
+  <tr><th>사진</th>${P('센터명', 'center')}${P('제품코드', 'code')}${P('상품명', 'name')}${P('카테고리', 'cat')}${P('포장재원가', 'pkg', 'g1 vs')}${P('구성품금액', 'comp', 'g1')}${P('구성품금액합계', 'sum', 'g1')}${P('카톤비', 'fee', 'g1')}${P('시스템부업비', 'work', 'g1')}${P('시스템원가', 'cost', 'g1')}${P('센터공급가', 'supply', 'g2 vs')}${P('센터정산액', 'settle', 'g2')}${P('시스템수익', 'profit', 'g3 vs')}${P('수익율', 'rate', 'g3')}${P('지급부업비', 'pay', 'g4 vs')}${P('부업비차액', 'diff', 'g4')}<th class="vs"></th></tr></thead>
   <tbody>${v.map(p => { const u = unit(p), ok = u.hasCost, d = x => ok ? won(x) : '<span class="muted">–</span>';
     const e = (f, html, c = '') => `<td class="ed ${c}" data-k="${esc(p.key)}" data-f="${f}" tabindex="-1">${html}</td>`, z = f => num(p[f]) ? won(p[f]) : '<span class="muted">–</span>';
     return `<tr><td class="c">${img(p.img)}</td><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td>${e('name', esc(p.name) + (ok ? '' : ' <span class="pill warn">원가 미입력</span>'), 'l name')}${e('cat', p.cat ? esc(p.cat) : '<span class="muted">–</span>', 'l cat')}${e('pkg', z('pkg'))}${e('comp', z('comp'))}<td>${d(u.sum)}</td>${e('fee', p.fee != null && p.fee !== '' ? won(p.fee) : `<span class="auto" title="직접 넣은 값이 없어서 비율로 계산했어요">${d(u.fee)}</span>`)}${e('work', z('work'))}<td>${d(u.cost)}</td>${e('supply', z('supply'))}${e('settle', '<b>' + won(u.settle) + '</b>')}<td class="${ok ? (u.profit >= 0 ? 'pos' : 'neg') : ''}">${d(u.profit)}</td><td>${ok && u.settle ? pct(u.profit / u.settle) : '<span class="muted">–</span>'}</td>${e('pay', z('pay'))}<td class="${ok && u.diff < 0 ? 'neg' : ''}">${d(u.diff)}</td><td><button class="btn sm" data-edit="${esc(p.key)}">상세</button></td></tr>`; }).join('')}</tbody></table>`
@@ -813,7 +813,7 @@ function pmap(h) {
   return out;
 }
 const PCOLS = [['center', /^(센터명|센터|센터이름)$/], ['cat', /^(카테고리|분류|상품분류)$/], ['code', /^(제품코드|재품코드|상품코드|위플코드|코드|품번|상품번호|제품번호|itemcode|code|sku)$/i], ['name', /^(상품명|제품명|품명|위플상품명|상품이름|제품이름|name)$/i], ['pkg', /^(포장재원가|포장재비|포장재|포장재단가|포장재금액|포장지단가|포장지|포장비|포장원가|부자재|부자재단가|부자재비|부자재원가|부자재금액)$/], ['fee', /^(카톤비|라벨상정보|라벨상정고|라벨비|라벨|상정보|상정고|라벨상정보비)$/], ['comp', /^(구성품금액|구성품비|구성품|구성품원가|구성품단가|구성품가격|과자금액|과자단가|과자비|과자원가|과자가격|내용물원가|내용물)$/], ['work', /^(시스템작업비|시스템부업비|시스템작업|시스템부업|작업단가|작업원가|부업단가)$/], ['supply', /^(센터공급가|.+센터공급가|공급가|공급단가|센터공급단가)$/], ['settle', /^(센터정산액|정산액|정산금액|센터정산금액|정산가|정산단가|센터정산가)$/], ['pay', /^(지급부업비|지급작업비|부업비지급|지급단가|부업비)$/], ['img', /^(이미지주소|이미지|사진|이미지url|사진주소|대표이미지|imageurl|image|img)$/i]];
-$('#tplBtn').onclick = () => { try { const ws = XLSX.utils.aoa_to_sheet([['센터명', '제품코드', '상품명', '포장재원가', '구성품금액', '카톤비', '시스템작업비', '센터공급가', '센터정산액', '지급부업비', '이미지주소'], [scopeCenter() ? scopeLabel() : '과자답례 - 나무1', 'FA01', '예시 상품', 100, 400, 80, 100, 1050, 950, 80, '']]); ws['!cols'] = Array(11).fill({ wch: 14 }); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '상품등록'); XLSX.writeFile(wb, '상품등록_양식.xlsx'); } catch (e) { toast('다운로드하지 못했습니다. 열 이름: 센터명, 제품코드, 상품명, 포장재원가, 구성품금액, 카톤비, 시스템작업비, 센터공급가, 센터정산액, 지급부업비, 이미지주소'); } };
+$('#tplBtn').onclick = () => { const H = ['센터명', '제품코드', '상품명', '포장재원가', '구성품금액', '시스템부업비', '카톤비', '센터공급가', '이미지주소']; try { const ws = XLSX.utils.aoa_to_sheet([H, [scopeCenter() ? scopeLabel() : '과자답례 - 나무1', 'FA01', '예시 상품', 100, 400, 100, 80, 1050, '']]); ws['!cols'] = Array(H.length).fill({ wch: 14 }); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '상품등록'); XLSX.writeFile(wb, '상품등록_양식.xlsx'); } catch (e) { toast('다운로드하지 못했습니다. 열 이름: ' + H.join(', ')); } };
 $('#pUpBtn').onclick = () => $('#pFile').click();
 $('#catBtn').onclick = () => $('#cFile').click();
 $('#cFile').onchange = async e => {
