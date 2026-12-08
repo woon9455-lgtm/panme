@@ -187,6 +187,8 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
 .tree .tc{background:var(--soft);justify-content:center;font-weight:700;border-left:1px solid var(--line)}
 .tree .tn{border-left:1px solid var(--line)}
 .auto{color:var(--sub)}
+th.ck,td.ck{width:38px;text-align:center;padding-left:8px;padding-right:4px}td.ck input,th.ck input{width:17px;height:17px;cursor:pointer;accent-color:var(--blue)}tr.picked td{background:var(--blue-soft)!important}
+.selbar{display:flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid var(--blue);background:var(--blue-soft);font-size:14px}.selbar span{flex:1}
 .codecp{border:1px dashed transparent;background:none;font:inherit;font-weight:800;color:inherit;padding:3px 6px;cursor:copy}.codecp:hover{border-color:var(--line);background:var(--soft)}.codecp.done{border-color:var(--blue);color:var(--blue)}
 .cats .tree{grid-template-columns:110px minmax(0,1fr)}.cats .tree .tc{border-left:0}.cats .pick small{color:var(--sub);font-weight:500;margin-left:2px}.cats .pick.on small{color:inherit;opacity:.8}.cats .scope-top .btn{margin-left:4px}
 .pick{border:1px solid transparent;background:none;padding:6px 10px;cursor:pointer;color:inherit;font:inherit;min-height:32px}
@@ -318,6 +320,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
       <span class="hint grow" id="imgInfo"></span>
     </div>
     <p class="note blue hidden" id="edHint" style="margin:0 20px 12px">수정 중이에요. 칸을 눌러서 바로 고칠 수 있어요. Enter는 저장하고 아랫줄로, Tab은 옆 칸으로, Esc는 취소예요. 다 고쳤으면 "수정 끝내기"를 눌러주세요.</p>
+    <div id="selBar" class="selbar hidden" style="margin:0 20px 12px"><span id="selTxt"></span><button class="btn sm dan" id="selDel">선택한 상품 삭제</button><button class="btn sm" id="selClear">선택 풀기</button></div>
     <div id="recentNote" class="note blue hidden" style="margin:0 20px 12px"><span id="recentTxt"></span><button class="btn sm" id="recentAll">전체 상품 보기</button></div>
     <div class="tw" id="ptbl"></div>
     <div class="pager" id="pg2"></div>
@@ -374,7 +377,6 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
       <div class="field"><label for="fWork">시스템부업비</label><input type="number" id="fWork"></div>
       <div class="field"><label for="fBox">카톤비 <span class="hint">택배포장박스</span></label><input type="number" id="fBox"></div>
       <div class="field"><label for="fShip">배송작업비</label><input type="number" id="fShip"></div>
-      <div class="field"><label for="fSupply">센터공급가</label><input type="number" id="fSupply"></div>
       <div class="field"><label for="fSettle">센터정산가</label><input type="number" id="fSettle"></div>
     </div>
     <div class="calc" id="fCalc"></div>
@@ -410,7 +412,7 @@ let ME = null;       // 로그인한 사람
 let S = { settings: { rate: 5, aov: 30000 }, products: {}, sales: {}, images: {} };   // 현재 범위로 만든 화면용 데이터
 let CEN = {};
 const ADM = () => ME.admin && !ui.viewAs;        // id -> 센터
-let ui = { unit: 'month', from: '', to: '', focus: '', q: '', page: 1, pq: '', pf: 'all', ppage: 1, sort: { k: 'settle', d: -1 }, psort: { k: 'code', d: 1 }, metric: 'settle', viewAs: 0, scope: { t: 'center', v: localStorage.getItem('cs.center') || '' }, year: '', recent: null };
+let ui = { unit: 'month', from: '', to: '', focus: '', q: '', page: 1, pq: '', pf: 'all', ppage: 1, sort: { k: 'settle', d: -1 }, psort: { k: 'code', d: 1 }, metric: 'settle', psel: new Set(), viewAs: 0, scope: { t: 'center', v: localStorage.getItem('cs.center') || '' }, year: '', recent: null };
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3200); }
 function pickSheets(tables) { return new Promise(r => { const d = $('#pickS');
@@ -650,13 +652,14 @@ function renderProducts() {
   $('#imgInfo').textContent = `${scopeLabel()} · 상품 ${won(all.length)}개 · 사진 연결 ${won(linked)}개` + (ADM() ? ` · 이미지주소 ${won(ni)}개 보유` : '');
   const per = 50, pages = Math.max(1, Math.ceil(list.length / per)); ui.ppage = Math.min(ui.ppage, pages);
   const v = list.slice((ui.ppage - 1) * per, ui.ppage * per);
-  $('#ptbl').innerHTML = list.length ? `<table><thead><tr><th class="grp" colspan="5"></th><th class="grp g1 vs" colspan="4">매입</th><th class="grp g5 vs" colspan="4">작업비</th><th class="grp vs"></th><th class="grp g2 vs" colspan="3">센터</th><th class="grp vs"></th></tr>
-  <tr><th>사진</th>${P('센터명', 'center')}${P('제품코드', 'code')}${P('상품명', 'name')}${P('카테고리', 'cat')}${P('포장재원가', 'pkg', 'g1 vs')}${P('라벨+상정보', 'fee', 'g1')}${P('구성품금액', 'comp', 'g1')}${P('매입원가합', 'sum', 'g1 sumc')}${P('시스템부업비', 'work', 'g5 vs')}${P('카톤비', 'box', 'g5')}${P('배송작업비', 'ship', 'g5')}${P('작업비합', 'wsum', 'g5 sumc')}${P('총 매입원가', 'cost', 'sumc tot vs')}${P('센터정산가', 'settle', 'g2 vs')}${P('센터이익율', 'rate', 'g2')}${P('센터공급가', 'supply', 'g2')}<th class="vs"></th></tr></thead>
+  $('#ptbl').innerHTML = list.length ? `<table><thead><tr><th class="grp" colspan="6"></th><th class="grp g1 vs" colspan="4">매입</th><th class="grp g5 vs" colspan="4">작업비</th><th class="grp vs"></th><th class="grp g2 vs" colspan="2">센터</th><th class="grp vs"></th></tr>
+  <tr><th class="ck"><input type="checkbox" id="pAll" aria-label="이 페이지 모두 선택" ${v.length && v.every(p => ui.psel.has(p.key)) ? 'checked' : ''}></th><th>사진</th>${P('센터명', 'center')}${P('제품코드', 'code')}${P('상품명', 'name')}${P('카테고리', 'cat')}${P('포장재원가', 'pkg', 'g1 vs')}${P('라벨+상정보', 'fee', 'g1')}${P('구성품금액', 'comp', 'g1')}${P('매입원가합', 'sum', 'g1 sumc')}${P('시스템부업비', 'work', 'g5 vs')}${P('카톤비', 'box', 'g5')}${P('배송작업비', 'ship', 'g5')}${P('작업비합', 'wsum', 'g5 sumc')}${P('총 매입원가', 'cost', 'sumc tot vs')}${P('센터정산가', 'settle', 'g2 vs')}${P('센터이익율', 'rate', 'g2')}<th class="vs"></th></tr></thead>
   <tbody>${v.map(p => { const u = unit(p), ok = u.hasCost, d = x => ok ? won(x) : '<span class="muted">–</span>';
     const e = (f, html, c = '') => `<td class="ed ${c}" data-k="${esc(p.key)}" data-f="${f}" tabindex="-1">${html}</td>`, z = f => num(p[f]) ? won(p[f]) : '<span class="muted">–</span>';
-    return `<tr><td class="c">${img(p.img)}</td><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td>${e('name', esc(p.name) + (ok ? '' : ' <span class="pill warn">원가 미입력</span>'), 'l name')}${e('cat', p.cat ? esc(p.cat) : '<span class="muted">–</span>', 'l cat')}${e('pkg', z('pkg'))}${e('fee', z('fee'))}${e('comp', z('comp'))}<td class="sumc">${d(u.sum)}</td>${e('work', z('work'))}${e('box', z('box'))}${e('ship', z('ship'))}<td class="sumc">${d(u.wsum)}</td><td class="sumc tot">${d(u.cost)}</td>${e('settle', '<b>' + won(u.settle) + '</b>')}<td class="${ok ? (u.profit >= 0 ? 'pos' : 'neg') : ''}">${ok && u.settle ? pct(u.profit / u.settle) : '<span class="muted">–</span>'}</td>${e('supply', z('supply'))}<td><button class="btn sm" data-edit="${esc(p.key)}">상세</button></td></tr>`; }).join('')}</tbody></table>`
+    return `<tr class="${ui.psel.has(p.key) ? 'picked' : ''}"><td class="ck"><input type="checkbox" data-sel="${esc(p.key)}" aria-label="${esc(p.code)} 선택" ${ui.psel.has(p.key) ? 'checked' : ''}></td><td class="c">${img(p.img)}</td><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td>${e('name', esc(p.name) + (ok ? '' : ' <span class="pill warn">원가 미입력</span>'), 'l name')}${e('cat', p.cat ? esc(p.cat) : '<span class="muted">–</span>', 'l cat')}${e('pkg', z('pkg'))}${e('fee', z('fee'))}${e('comp', z('comp'))}<td class="sumc">${d(u.sum)}</td>${e('work', z('work'))}${e('box', z('box'))}${e('ship', z('ship'))}<td class="sumc">${d(u.wsum)}</td><td class="sumc tot">${d(u.cost)}</td>${e('settle', '<b>' + won(u.settle) + '</b>')}<td class="${ok ? (u.profit >= 0 ? 'pos' : 'neg') : ''}">${ok && u.settle ? pct(u.profit / u.settle) : '<span class="muted">–</span>'}</td><td><button class="btn sm" data-edit="${esc(p.key)}">상세</button></td></tr>`; }).join('')}</tbody></table>`
     : `<div class="empty"><strong>${all.length ? '조건에 맞는 상품이 없습니다' : esc(scopeLabel()) + '에 등록된 상품이 없습니다'}</strong>${all.length ? '' : '엑셀 양식에 맞춰 올리거나 개별 등록을 눌러주세요. 판매현황 엑셀을 올릴 때 자동 등록할 수도 있어요.'}</div>`;
   $('#pg2').innerHTML = pager(pages, ui.ppage, 'p2');
+  selBar();
   vlines($('#ptbl table'));
 }
 // 센터 선택 아래 카테고리 표: 대분류 | 중분류 | 소분류. 누르면 그 카테고리 상품만 보임
@@ -682,7 +685,7 @@ async function copyText(t) {
 document.addEventListener('click', async e => { const b = e.target.closest('.codecp'); if (!b) return; e.stopPropagation(); e.preventDefault();
   const ok = await copyText(b.dataset.copy); toast(ok ? `${b.dataset.copy} 복사했어요.` : '복사하지 못했어요. 코드를 길게 눌러 직접 복사해주세요.');
   if (ok) { b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 900); } }, true);
-const fIds = { code: 'fCode', name: 'fName', cat: 'fCat', img: 'fImg', pkg: 'fPkg', comp: 'fComp', fee: 'fFee', work: 'fWork', box: 'fBox', ship: 'fShip', supply: 'fSupply', settle: 'fSettle' };
+const fIds = { code: 'fCode', name: 'fName', cat: 'fCat', img: 'fImg', pkg: 'fPkg', comp: 'fComp', fee: 'fFee', work: 'fWork', box: 'fBox', ship: 'fShip', settle: 'fSettle' };
 let editing = null;
 function activeCenters() { return D.centers.filter(c => c.status === 'active'); }
 function openEdit(key) {
@@ -814,7 +817,7 @@ function pmap(h) {
   return out;
 }
 const PCOLS = [['center', /^(센터명|센터|센터이름)$/], ['cat', /^(카테고리|분류|상품분류)$/], ['code', /^(제품코드|재품코드|상품코드|위플코드|코드|품번|상품번호|제품번호|itemcode|code|sku)$/i], ['name', /^(상품명|제품명|품명|위플상품명|상품이름|제품이름|name)$/i], ['pkg', /^(포장재원가|포장재비|포장재|포장재단가|포장재금액|부자재|부자재단가|부자재비|부자재원가|부자재금액)$/], ['fee', /^(라벨상정보|라벨상정고|라벨비|라벨|상정보|상정고|라벨상정보비)$/], ['comp', /^(구성품금액|구성품비|구성품|구성품원가|구성품단가|구성품가격|과자금액|과자단가|과자비|과자원가|과자가격|내용물원가|내용물)$/], ['work', /^(시스템작업비|시스템부업비|시스템작업|시스템부업|작업단가|부업단가)$/], ['box', /^(카톤비|카톤|택배포장박스|택배박스|포장박스|박스비|박스)$/], ['ship', /^(배송작업비|배송비|배송작업|배송단가)$/], ['supply', /^(센터공급가|.+센터공급가|공급가|공급단가|센터공급단가)$/], ['settle', /^(센터정산액|센터정산가|정산액|정산금액|센터정산금액|정산가|정산단가)$/], ['pay', /^(지급부업비|지급작업비|부업비지급|지급단가)$/], ['img', /^(이미지주소|이미지|사진|이미지url|사진주소|대표이미지|imageurl|image|img)$/i]];
-$('#tplBtn').onclick = () => { const H = ['센터명', '제품코드', '상품명', '포장재원가', '라벨+상정보', '구성품금액', '시스템부업비', '카톤비', '배송작업비', '센터정산액', '센터공급가', '이미지주소']; try { const ws = XLSX.utils.aoa_to_sheet([H, [scopeCenter() ? scopeLabel() : '과자답례 - 나무1', 'FA01', '예시 상품', 300, 80, 1200, 120, 100, 200, 2900, 3200, '']]); ws['!cols'] = Array(H.length).fill({ wch: 14 }); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '상품등록'); XLSX.writeFile(wb, '상품등록_양식.xlsx'); } catch (e) { toast('다운로드하지 못했습니다. 열 이름: ' + H.join(', ')); } };
+$('#tplBtn').onclick = () => { const H = ['센터명', '제품코드', '상품명', '포장재원가', '라벨+상정보', '구성품금액', '시스템부업비', '카톤비', '배송작업비', '센터정산액', '이미지주소']; try { const ws = XLSX.utils.aoa_to_sheet([H, [scopeCenter() ? scopeLabel() : '과자답례 - 나무1', 'FA01', '예시 상품', 300, 80, 1200, 120, 100, 200, 2900, '']]); ws['!cols'] = Array(H.length).fill({ wch: 14 }); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '상품등록'); XLSX.writeFile(wb, '상품등록_양식.xlsx'); } catch (e) { toast('다운로드하지 못했습니다. 열 이름: ' + H.join(', ')); } };
 $('#pUpBtn').onclick = () => $('#pFile').click();
 $('#catBtn').onclick = () => $('#cFile').click();
 $('#cFile').onchange = async e => {
@@ -1082,7 +1085,20 @@ $('#pg2').onclick = e => { const p = e.target.dataset.p2; if (p) { ui.ppage = +p
 $('#pFilter').onclick = e => { const f = e.target.closest('button')?.dataset.f; if (f) { ui.pf = f; ui.recent = null; ui.ppage = 1; renderProducts(); } };
 $('#pCat').onchange = e => { ui.pcat = e.target.value; ui.recent = null; ui.ppage = 1; renderProducts(); };
 $('#pq').oninput = e => { ui.pq = e.target.value; ui.recent = null; ui.ppage = 1; renderProducts(); };
-$('#ptbl').onclick = e => { const sh = e.target.closest('th[data-s]'); if (sh) { toggleSort(ui.psort, sh.dataset.s); ui.ppage = 1; renderProducts(); return; } const c = e.target.dataset.edit; if (c) { openEdit(c); return; }
+function selBar() { for (const k of [...ui.psel]) if (!S.products[k]) ui.psel.delete(k); const n = ui.psel.size; $('#selBar').classList.toggle('hidden', !n); $('#selTxt').textContent = `${won(n)}개 선택했어요. 다른 페이지로 넘어가도 선택은 유지돼요.`; }
+$('#ptbl').addEventListener('change', e => {
+  const t = e.target; if (t.id === 'pAll') { for (const c of $('#ptbl').querySelectorAll('input[data-sel]')) { c.checked = t.checked; t.checked ? ui.psel.add(c.dataset.sel) : ui.psel.delete(c.dataset.sel); c.closest('tr').classList.toggle('picked', t.checked); } selBar(); return; }
+  if (t.dataset.sel) { t.checked ? ui.psel.add(t.dataset.sel) : ui.psel.delete(t.dataset.sel); t.closest('tr').classList.toggle('picked', t.checked); const all = $('#ptbl').querySelectorAll('input[data-sel]'); $('#pAll').checked = [...all].every(c => c.checked); selBar(); }
+});
+$('#selClear').onclick = () => { ui.psel.clear(); renderProducts(); };
+$('#selDel').onclick = async () => {
+  const keys = [...ui.psel].filter(k => S.products[k]); if (!keys.length) return;
+  const names = keys.slice(0, 5).map(k => S.products[k].code + ' ' + S.products[k].name).join('\n');
+  if (!await ask('선택한 상품 삭제', `${won(keys.length)}개 상품을 삭제할까요?\n${names}${keys.length > 5 ? `\n… 외 ${won(keys.length - 5)}개` : ''}\n\n판매 자료는 남지만 금액 계산에서 빠져요. 되돌릴 수 없어요.`, '삭제')) return;
+  try { const r = await api('products/delete', 'POST', { items: keys.map(k => ({ center_id: S.products[k].cid, code: S.products[k].code })) }); ui.psel.clear(); await reload(); renderAll(); toast(`${won(r.deleted ?? keys.length)}개 상품을 삭제했어요.`); }
+  catch (err) { toast('삭제하지 못했습니다: ' + err.message); }
+};
+$('#ptbl').onclick = e => { if (e.target.closest('td.ck,th.ck')) return; const sh = e.target.closest('th[data-s]'); if (sh) { toggleSort(ui.psort, sh.dataset.s); ui.ppage = 1; renderProducts(); return; } const c = e.target.dataset.edit; if (c) { openEdit(c); return; }
   const td = e.target.closest('td.ed'); if (!ui.pedit || !td || td.classList.contains('editing') || e.target.closest('.th')) return;
   const k = td.dataset.k, f = td.dataset.f; Promise.resolve(cellBusy).then(() => { const n = cellOf(k, f); if (n && !n.classList.contains('editing')) startCell(n); }); };
 let cellBusy = null;

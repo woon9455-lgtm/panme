@@ -182,6 +182,15 @@ export async function onRequest(ctx) {
       await batch(env.DB, stmts);
       return json({ ok: true, saved: stmts.length });
     }
+    // 여러 상품 한 번에 삭제 (센터 계정은 자기 센터 것만)
+    if (path === 'products/delete' && m === 'POST') {
+      const items = Array.isArray(body?.items) ? body.items.slice(0, 5000) : [];
+      const st = env.DB.prepare('DELETE FROM products WHERE center_id = ? AND code = ?');
+      const stmts = items.map(it => [me.admin ? parseInt(it.center_id, 10) : me.id, str(it.code, 60)]).filter(([c, code]) => c > 0 && code).map(([c, code]) => st.bind(c, code));
+      if (!stmts.length) return err('지울 상품을 골라주세요.');
+      await batch(env.DB, stmts);
+      return json({ ok: true, deleted: stmts.length });
+    }
     if (path.startsWith('products/') && m === 'DELETE') {
       const cid = target(me, url); if (!cid) return err('센터를 골라주세요.');
       await env.DB.prepare('DELETE FROM products WHERE center_id = ? AND code = ?').bind(cid, decodeURIComponent(path.slice(9))).run();
