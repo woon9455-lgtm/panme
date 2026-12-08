@@ -292,8 +292,7 @@ th.ck,td.ck{width:38px;text-align:center;padding-left:8px;padding-right:4px}td.c
   <div class="scope cats hidden" id="sCatBox"></div>
   <div class="card"><div class="card-b bar">
     <div class="seg" id="unitSeg"><button data-u="month" class="on">월별</button><button data-u="year">연도별</button></div>
-    <div class="bar"><select id="from" aria-label="시작"></select><span class="muted">~</span><select id="to" aria-label="끝"></select></div>
-    <div class="bar" id="quick"><button class="btn sm" data-q="last">최근 1개월</button><button class="btn sm" data-q="3">최근 3개월</button><button class="btn sm" data-q="12">최근 12개월</button><button class="btn sm" data-q="all">전체</button></div>
+    <div class="bar"><select id="from" aria-label="시작"></select><span class="muted">~</span><select id="to" aria-label="끝"></select><button class="btn pri" id="goP">검색</button></div>
   </div></div>
   <div id="costNote" class="note hidden"></div>
   <p class="hint" id="rngT" style="margin:0 0 8px;font-weight:600"></p><div class="kpis" id="kpis"></div>
@@ -594,7 +593,6 @@ function renderSales() {
   if (!keys.includes(ui.from)) ui.from = ui.to;  // 처음 열면 가장 최근 한 달만
   if (ui.from > ui.to) [ui.from, ui.to] = [ui.to, ui.from];
   $('#from').value = ui.from; $('#to').value = ui.to;
-  { const u = ui.unit === 'year' ? '년' : '개월', L = { last: '최근 1' + u, 3: '최근 3' + u, 12: '최근 12' + u }; for (const b of $('#quick').children) if (L[b.dataset.q]) b.textContent = L[b.dataset.q]; }
   const sel = keys.filter(k => k >= ui.from && k <= ui.to);
   if (needPick()) { $('#kpis').innerHTML = ''; $('#rngT').textContent = ''; $('#costNote').classList.add('hidden'); $('#pg1').innerHTML = ''; $('#mtabs').parentElement.classList.add('hidden'); $('#tbl').innerHTML = pickMsg(); $('#tbl').parentElement.querySelector('.card-h').classList.add('hidden'); $('#unitSeg').closest('.card').classList.add('hidden'); return; }
   $('#mtabs').parentElement.classList.remove('hidden'); $('#tbl').parentElement.querySelector('.card-h').classList.remove('hidden'); $('#unitSeg').closest('.card').classList.remove('hidden');
@@ -1148,9 +1146,8 @@ $('#bySel').onchange = e => { ui.byCode = e.target.value; renderSales(); };
 $('#byCode').onchange = e => { const code = e.target.value.split(' · ')[0].trim().toLowerCase(), q = e.target.value.trim().toLowerCase(); const k = Object.keys(S.products).find(k => S.products[k].code.toLowerCase() === code) || Object.keys(S.products).find(k => (S.products[k].code + ' ' + S.products[k].name).toLowerCase().includes(q)); if (k) { ui.byCode = k; if (!inCat(S.products[k], ui.byCat)) ui.byCat = ''; e.target.value = ''; e.target.blur(); renderSales(); } else toast('그런 상품을 찾지 못했어요.'); };
 $('#mtabs').onclick = e => { const m = e.target.closest('button')?.dataset.m; if (m) { ui.metric = m; renderSales(); } };
 $('#unfocus').onclick = () => { ui.focus = ''; ui.page = 1; renderSales(); };
-$('#from').onchange = e => { ui.from = e.target.value; ui.focus = ''; renderSales(); };
-$('#to').onchange = e => { ui.to = e.target.value; ui.focus = ''; renderSales(); };
-$('#quick').onclick = e => { const q = e.target.closest('button')?.dataset.q; if (!q) return; const keys = Object.keys(periodRows()).sort(); ui.focus = ''; ui.to = keys[keys.length - 1]; ui.from = q === 'all' ? keys[0] : q === 'last' ? ui.to : keys[Math.max(0, keys.length - +q)]; renderSales(); };
+// 기간은 고른 뒤 "검색"을 눌러야 바뀜 (시작이 끝보다 늦으면 서로 바꿈)
+$('#goP').onclick = () => { let f = $('#from').value, t = $('#to').value; if (f > t) [f, t] = [t, f]; ui.from = f; ui.to = t; ui.focus = ''; ui.page = 1; renderSales(); };
 $('#q').oninput = e => { ui.q = e.target.value; ui.page = 1; renderSales(); };
 $('#chart').onclick = e => { const k = e.target.closest('.col')?.dataset.k; if (k) { ui.focus = k; ui.page = 1; renderSales(); } };
 $('#tbl').onclick = e => { const sh = e.target.closest('th[data-s]'); if (sh) { toggleSort(ui.sort, sh.dataset.s); ui.page = 1; renderSales(); return; } const tr = e.target.closest('tr'); if (tr?.dataset.c && S.products[tr.dataset.c]) openEdit(tr.dataset.c); };
