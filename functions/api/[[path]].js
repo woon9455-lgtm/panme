@@ -55,6 +55,9 @@ async function migrate(env) {
     await db.batch([db.prepare('DELETE FROM sessions WHERE center_id <> 0'),
       db.prepare("INSERT INTO settings (key, value) VALUES ('schema_v', '3') ON CONFLICT(key) DO UPDATE SET value = '3'")]);
   }
+  // 상품 카테고리 열 (없으면 추가)
+  const cols = (await db.prepare('PRAGMA table_info(products)').all()).results.map(c => c.name);
+  if (!cols.includes('cat')) await db.prepare("ALTER TABLE products ADD COLUMN cat TEXT NOT NULL DEFAULT ''").run();
   migrated = true;
 }
 async function whoami(env, req) {
@@ -150,7 +153,7 @@ export async function onRequest(ctx) {
       const where = me.admin ? '' : ' WHERE center_id = ?', b = me.admin ? [] : [me.id];
       const q = (sql) => env.DB.prepare(sql + where).bind(...b).all().then(r => r.results);
       const [products, sales, uploads, settings, images, centers, members] = await Promise.all([
-        q('SELECT center_id, code, name, img, pkg, comp, work, pay, supply, settle FROM products'),
+        q('SELECT center_id, code, name, img, cat, pkg, comp, work, pay, supply, settle FROM products'),
         q('SELECT center_id, ym, code, qty FROM sales'),
         q('SELECT center_id, ym, filename, items, qty, uploaded_at FROM uploads'),
         env.DB.prepare("SELECT key, value FROM settings WHERE key NOT LIKE 'admin_%' AND key <> 'schema_v'").all().then(r => r.results),
@@ -166,9 +169,11 @@ export async function onRequest(ctx) {
     if (path === 'products' && m === 'PUT') {
       const cid = target(me, url, body); if (!cid) return err('센터를 골라주세요.');
       const items = Array.isArray(body.items) ? body.items.slice(0, 5000) : [];
-      const st = env.DB.prepare(`INSERT INTO products (center_id, code, name, img, pkg, comp, work, pay, supply, settle, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?, datetime('now'))
-        ON CONFLICT(center_id, code) DO UPDATE SET name=excluded.name, img=excluded.img, pkg=excluded.pkg, comp=excluded.comp, work=excluded.work, pay=excluded.pay, supply=excluded.supply, settle=excluded.settle, updated_at=excluded.updated_at`);
-      const stmts = items.filter(p => str(p.code, 60)).map(p => st.bind(cid, str(p.code, 60), str(p.name, 200) || str(p.code, 60), str(p.img, 500), num(p.pkg), num(p.comp), num(p.work), num(p.pay), num(p.supply), num(p.settle)));
+      // cat(카테고리)은 보낸 항목에만 덮어씀. 안 보내면 원래 값 유지
+      const st = env.DB.prepare(`INSERT INTO products (center_id, code, name, img, pkg, comp, work, pay, supply, settle, cat, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?, datetime('now'))
+        ON CONFLICT(center_id, code) DO UPDATE SET name=excluded.name, img=excluded.img, pkg=excluded.pkg, comp=excluded.comp, work=excluded.work, pay=excluded.pay, supply=excluded.supply, settle=excluded.settle,
+        cat = CASE WHEN ? THEN excluded.cat ELSE products.cat END, updated_at=excluded.updated_at`);
+      const stmts = items.filter(p => str(p.code, 60)).map(p => st.bind(cid, str(p.code, 60), str(p.name, 200) || str(p.code, 60), str(p.img, 500), num(p.pkg), num(p.comp), num(p.work), num(p.pay), num(p.supply), num(p.settle), str(p.cat, 200), 'cat' in p ? 1 : 0));
       await batch(env.DB, stmts);
       return json({ ok: true, saved: stmts.length });
     }

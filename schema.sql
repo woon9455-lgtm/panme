@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS products (
   pay REAL NOT NULL DEFAULT 0,
   supply REAL NOT NULL DEFAULT 0,
   settle REAL NOT NULL DEFAULT 0,
+  cat TEXT NOT NULL DEFAULT '',             -- 카테고리 (예: 과자박스 > 2호 > 쿠키/비스킷)
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (center_id, code)
 );
