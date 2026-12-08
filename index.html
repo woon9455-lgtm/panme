@@ -185,6 +185,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
 .tree .tb{background:var(--soft);color:var(--ink);justify-content:center;font-weight:800}
 .tree .tc{background:var(--soft);justify-content:center;font-weight:700;border-left:1px solid var(--line)}
 .tree .tn{border-left:1px solid var(--line)}
+.auto{color:var(--sub)}
 .codecp{border:1px dashed transparent;background:none;font:inherit;font-weight:800;color:inherit;padding:3px 6px;cursor:copy}.codecp:hover{border-color:var(--line);background:var(--soft)}.codecp.done{border-color:var(--blue);color:var(--blue)}
 .cats .tree{grid-template-columns:110px minmax(0,1fr)}.cats .tree .tc{border-left:0}.cats .pick small{color:var(--sub);font-weight:500;margin-left:2px}.cats .pick.on small{color:inherit;opacity:.8}.cats .scope-top .btn{margin-left:4px}
 .pick{border:1px solid transparent;background:none;padding:6px 10px;cursor:pointer;color:inherit;font:inherit;min-height:32px}
@@ -321,7 +322,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
     <div class="pager" id="pg2"></div>
   </div>
   <div class="card"><div class="card-b formula">
-    <b>계산식</b> · 구성품금액합계 = 포장재원가 + 구성품금액 · 카톤비 = 구성품금액합계 × 원당적용비율 · 시스템원가 = 구성품금액합계 + 카톤비 + 시스템작업비 ·
+    <b>계산식</b> · 구성품금액합계 = 포장재원가 + 구성품금액 · 카톤비 = 직접 넣은 값 (비어 있으면 구성품금액합계 × 원당적용비율) · 시스템원가 = 구성품금액합계 + 카톤비 + 시스템작업비 ·
     시스템수익 = 센터정산액 − 시스템원가 · 수익율 = 시스템수익 ÷ 센터정산액 · 부업비차액 = 지급부업비 − 시스템작업비
   </div></div>
 </section>
@@ -369,6 +370,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
       <div class="field full"><label for="fImg">이미지주소 <span class="hint" id="fImgHint"></span></label><input type="text" id="fImg" placeholder="코드를 입력하면 이미지주소 파일에서 자동으로 채워집니다"></div>
       <div class="field"><label for="fPkg">포장재원가</label><input type="number" id="fPkg"></div>
       <div class="field"><label for="fComp">구성품금액</label><input type="number" id="fComp"></div>
+      <div class="field"><label for="fFee">카톤비 <span class="hint">비우면 비율로 계산</span></label><input type="number" id="fFee"></div>
       <div class="field"><label for="fWork">시스템작업비</label><input type="number" id="fWork"></div>
       <div class="field"><label for="fPay">지급부업비</label><input type="number" id="fPay"></div>
       <div class="field"><label for="fSupply">센터공급가</label><input type="number" id="fSupply"></div>
@@ -486,8 +488,8 @@ $('#scope').onclick = e => { const b = e.target.closest('.pick'); if (!b) return
 /* ---------- 계산 ---------- */
 function unit(p) {
   const rate = num(S.settings.rate) / 100;
-  const sum = num(p.pkg) + num(p.comp), fee = sum * rate, cost = sum + fee + num(p.work), settle = num(p.settle);
-  return { pkg: num(p.pkg), comp: num(p.comp), sum, fee, work: num(p.work), cost, settle, supply: num(p.supply), profit: settle - cost, pay: num(p.pay), diff: num(p.pay) - num(p.work), hasCost: sum + num(p.work) > 0 };
+  const sum = num(p.pkg) + num(p.comp), fee = p.fee != null && p.fee !== '' ? num(p.fee) : sum * rate, cost = sum + fee + num(p.work), settle = num(p.settle);
+  return { pkg: num(p.pkg), comp: num(p.comp), sum, fee, work: num(p.work), cost, settle, supply: num(p.supply), profit: settle - cost, pay: num(p.pay), diff: num(p.pay) - num(p.work), hasCost: sum + num(p.work) > 0, feeSet: p.fee != null && p.fee !== '' };
 }
 const F = ['pkg', 'comp', 'sum', 'fee', 'work', 'cost', 'settle', 'profit', 'pay', 'diff'];
 function addTo(acc, p, qty) {
@@ -651,7 +653,7 @@ function renderProducts() {
   <tr><th>사진</th>${P('센터명', 'center')}${P('제품코드', 'code')}${P('상품명', 'name')}${P('카테고리', 'cat')}${P('포장재원가', 'pkg', 'g1 vs')}${P('구성품금액', 'comp', 'g1')}${P('구성품금액합계', 'sum', 'g1')}${P('카톤비', 'fee', 'g1')}${P('시스템작업비', 'work', 'g1')}${P('시스템원가', 'cost', 'g1')}${P('센터공급가', 'supply', 'g2 vs')}${P('센터정산액', 'settle', 'g2')}${P('시스템수익', 'profit', 'g3 vs')}${P('수익율', 'rate', 'g3')}${P('지급부업비', 'pay', 'g4 vs')}${P('부업비차액', 'diff', 'g4')}<th class="vs"></th></tr></thead>
   <tbody>${v.map(p => { const u = unit(p), ok = u.hasCost, d = x => ok ? won(x) : '<span class="muted">–</span>';
     const e = (f, html, c = '') => `<td class="ed ${c}" data-k="${esc(p.key)}" data-f="${f}" tabindex="-1">${html}</td>`, z = f => num(p[f]) ? won(p[f]) : '<span class="muted">–</span>';
-    return `<tr><td class="c">${img(p.img)}</td><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td>${e('name', esc(p.name) + (ok ? '' : ' <span class="pill warn">원가 미입력</span>'), 'l name')}${e('cat', p.cat ? esc(p.cat) : '<span class="muted">–</span>', 'l cat')}${e('pkg', z('pkg'))}${e('comp', z('comp'))}<td>${d(u.sum)}</td><td>${d(u.fee)}</td>${e('work', z('work'))}<td>${d(u.cost)}</td>${e('supply', z('supply'))}${e('settle', '<b>' + won(u.settle) + '</b>')}<td class="${ok ? (u.profit >= 0 ? 'pos' : 'neg') : ''}">${d(u.profit)}</td><td>${ok && u.settle ? pct(u.profit / u.settle) : '<span class="muted">–</span>'}</td>${e('pay', z('pay'))}<td class="${ok && u.diff < 0 ? 'neg' : ''}">${d(u.diff)}</td><td><button class="btn sm" data-edit="${esc(p.key)}">상세</button></td></tr>`; }).join('')}</tbody></table>`
+    return `<tr><td class="c">${img(p.img)}</td><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td>${e('name', esc(p.name) + (ok ? '' : ' <span class="pill warn">원가 미입력</span>'), 'l name')}${e('cat', p.cat ? esc(p.cat) : '<span class="muted">–</span>', 'l cat')}${e('pkg', z('pkg'))}${e('comp', z('comp'))}<td>${d(u.sum)}</td>${e('fee', p.fee != null && p.fee !== '' ? won(p.fee) : `<span class="auto" title="직접 넣은 값이 없어서 비율로 계산했어요">${d(u.fee)}</span>`)}${e('work', z('work'))}<td>${d(u.cost)}</td>${e('supply', z('supply'))}${e('settle', '<b>' + won(u.settle) + '</b>')}<td class="${ok ? (u.profit >= 0 ? 'pos' : 'neg') : ''}">${d(u.profit)}</td><td>${ok && u.settle ? pct(u.profit / u.settle) : '<span class="muted">–</span>'}</td>${e('pay', z('pay'))}<td class="${ok && u.diff < 0 ? 'neg' : ''}">${d(u.diff)}</td><td><button class="btn sm" data-edit="${esc(p.key)}">상세</button></td></tr>`; }).join('')}</tbody></table>`
     : `<div class="empty"><strong>${all.length ? '조건에 맞는 상품이 없습니다' : esc(scopeLabel()) + '에 등록된 상품이 없습니다'}</strong>${all.length ? '' : '엑셀 양식에 맞춰 올리거나 개별 등록을 눌러주세요. 판매현황 엑셀을 올릴 때 자동 등록할 수도 있어요.'}</div>`;
   $('#pg2').innerHTML = pager(pages, ui.ppage, 'p2');
   vlines($('#ptbl table'));
@@ -679,7 +681,7 @@ async function copyText(t) {
 document.addEventListener('click', async e => { const b = e.target.closest('.codecp'); if (!b) return; e.stopPropagation(); e.preventDefault();
   const ok = await copyText(b.dataset.copy); toast(ok ? `${b.dataset.copy} 복사했어요.` : '복사하지 못했어요. 코드를 길게 눌러 직접 복사해주세요.');
   if (ok) { b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 900); } }, true);
-const fIds = { code: 'fCode', name: 'fName', cat: 'fCat', img: 'fImg', pkg: 'fPkg', comp: 'fComp', work: 'fWork', pay: 'fPay', supply: 'fSupply', settle: 'fSettle' };
+const fIds = { code: 'fCode', name: 'fName', cat: 'fCat', img: 'fImg', pkg: 'fPkg', comp: 'fComp', fee: 'fFee', work: 'fWork', pay: 'fPay', supply: 'fSupply', settle: 'fSettle' };
 let editing = null;
 function activeCenters() { return D.centers.filter(c => c.status === 'active'); }
 function openEdit(key) {
@@ -688,17 +690,17 @@ function openEdit(key) {
     $('#fCenter').innerHTML = cs.map(c => `<option value="${c.id}">${esc(c.name)} (${esc(c.brand)} > ${esc(c.category)})</option>`).join('');
     $('#fCenter').value = String(editing ? editing.cid : scopeCenter() || cs[0].id); $('#fCenter').disabled = !!editing; }
   $('#dlgT').textContent = editing ? '상품 수정 · ' + editing.code : '상품 개별 등록';
-  for (const [k, id] of Object.entries(fIds)) $('#' + id).value = (typeof p[k] === 'number' && !p[k]) ? '' : (p[k] ?? '');
+  for (const [k, id] of Object.entries(fIds)) $('#' + id).value = k === 'fee' ? (p.fee ?? '') : (typeof p[k] === 'number' && !p[k]) ? '' : (p[k] ?? '');
   $('#fCode').readOnly = !!editing; $('#fDel').classList.toggle('hidden', !editing);
   calcPreview(); $('#dlg').showModal();
 }
-function formVal() { const o = {}; for (const [k, id] of Object.entries(fIds)) o[k] = ['code', 'name', 'img', 'cat'].includes(k) ? $('#' + id).value.trim() : num($('#' + id).value); return o; }
+function formVal() { const o = {}; for (const [k, id] of Object.entries(fIds)) o[k] = ['code', 'name', 'img', 'cat'].includes(k) ? $('#' + id).value.trim() : k === 'fee' && !$('#' + id).value.trim() ? null : num($('#' + id).value); return o; }
 function calcPreview() {
   const o = formVal();
   if (!o.img && S.images[o.code]) { $('#fImg').value = S.images[o.code]; o.img = S.images[o.code]; $('#fImgHint').textContent = '· 이미지주소 파일에서 자동 입력'; }
   else if (!S.images[o.code]) $('#fImgHint').textContent = '';
   const u = unit(o), r = (t, v, c = '') => `<dt>${t}</dt><dd class="${c}">${won(v)}원</dd>`;
-  $('#fCalc').innerHTML = `${o.img ? `<img src="${esc(o.img)}" alt="" referrerpolicy="no-referrer">` : ''}<h4>자동 계산 (1개당)</h4><dl>${r('구성품금액합계', u.sum)}${r(`카톤비 (${num(S.settings.rate)}%)`, u.fee)}${r('시스템원가', u.cost)}${r('센터정산액', u.settle)}${r('부업비차액', u.diff, u.diff < 0 ? 'neg' : '')}<div class="big"><span>시스템수익</span><b class="${u.profit >= 0 ? 'pos' : 'neg'}">${won(u.profit)}원 · ${u.settle ? pct(u.profit / u.settle) : '–'}</b></div></dl>`;
+  $('#fCalc').innerHTML = `${o.img ? `<img src="${esc(o.img)}" alt="" referrerpolicy="no-referrer">` : ''}<h4>자동 계산 (1개당)</h4><dl>${r('구성품금액합계', u.sum)}${r(u.feeSet ? '카톤비' : `카톤비 (${num(S.settings.rate)}%)`, u.fee)}${r('시스템원가', u.cost)}${r('센터정산액', u.settle)}${r('부업비차액', u.diff, u.diff < 0 ? 'neg' : '')}<div class="big"><span>시스템수익</span><b class="${u.profit >= 0 ? 'pos' : 'neg'}">${won(u.profit)}원 · ${u.settle ? pct(u.profit / u.settle) : '–'}</b></div></dl>`;
 }
 $('#pForm').addEventListener('input', calcPreview);
 $('#fSave').onclick = async e => {
@@ -730,7 +732,8 @@ function readFile(file) { return new Promise((res, rej) => { const r = new FileR
 function fixRef(ws) { let r1 = -1, c1 = -1; for (const k of Object.keys(ws)) { if (k[0] === '!') continue; const a = XLSX.utils.decode_cell(k); if (a.r > r1) r1 = a.r; if (a.c > c1) c1 = a.c; } if (r1 >= 0) ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: r1, c: c1 } }); }
 function grid(wb) { const out = []; for (const n of wb.SheetNames) { const ws = wb.Sheets[n]; fixRef(ws); const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true }); rows.sheet = n; out.push(rows); } return out; }
 const norm = s => String(s ?? '').replace(/\s/g, '');
-function findHeader(rows, need) { for (let i = 0; i < Math.min(rows.length, 30); i++) { const h = rows[i].map(norm); const idx = need.map(re => h.findIndex(x => re.test(x))); if (idx[0] >= 0) return { i, h, idx }; } return null; }
+const hnorm = s => norm(s).replace(/\(.*?\)|\[.*?\]|[*:：·ㆍ_\-./+&]/g, '');  // 머리글 비교용: 괄호 속 단위·기호 빼기
+function findHeader(rows, need) { for (let i = 0; i < Math.min(rows.length, 30); i++) { const h = rows[i].map(hnorm); const idx = need.map(re => h.findIndex(x => re.test(x))); if (idx[0] >= 0) return { i, h, idx }; } return null; }
 // 카테고리 열: '분류1~5' 또는 '카테고리'(+ 오른쪽의 이름 없는 열들). 값은 '대 > 중 > 소'로 합침
 function catCols(head) {
   const h = head.map(norm), b = h.map((x, i) => /^분류[1-5]$/.test(x) ? i : -1).filter(i => i >= 0);
@@ -775,24 +778,24 @@ $('#iFile').onchange = async e => {
 /* 상품 엑셀 등록 */
 // 코드가 가로(한 줄)에, 항목 이름(포장재비·구성품비·시스템부업비·센터정산액…)이 세로에 있는 표를 보통 표로 바꿈
 function untranspose(rows) {
-  const isLabel = v => PCOLS.some(([k, re]) => k !== 'code' && k !== 'center' && re.test(norm(v)));
+  const isLabel = v => PCOLS.some(([k, re]) => k !== 'code' && k !== 'center' && re.test(hnorm(v)));
   for (let c = 0; c < Math.min(10, Math.max(0, ...rows.slice(0, 40).map(r => r.length))); c++) {
     const lr = []; for (let i = 0; i < Math.min(rows.length, 40); i++) if (isLabel(rows[i]?.[c])) lr.push(i);
     if (lr.length < 2) continue;
     const hr = lr[0] - 1, head = rows[hr] || [], cols = []; for (let j = c + 1; j < head.length; j++) if (String(head[j] ?? '').trim()) cols.push(j);
     if (!cols.length) continue;
-    return [['제품코드', ...lr.map(i => norm(rows[i][c]))], ...cols.map(j => [String(head[j]).trim(), ...lr.map(i => rows[i][j])])];
+    return [['제품코드', ...lr.map(i => hnorm(rows[i][c]))], ...cols.map(j => [String(head[j]).trim(), ...lr.map(i => rows[i][j])])];
   }
   return null;
 }
 // 센터 점검표(가로형): 맨 왼쪽 열에 위플코드·위플 상품명·포장지 단가·과자 단가·시스템부업비·센터 정산액 줄이 있고, 상품마다 두 칸씩 차지하는 표
 // 시트3 기준: 포장재비=포장지 단가, 구성품비=과자 단가(오른쪽 칸), 시스템부업비(오른쪽 칸), 센터정산액
 function checkTable(rows) {
-  const lc = [0, 1, 2, 3, 4, 5].find(c => rows.slice(0, 80).some(r => /^(위플코드|제품코드|상품코드)$/.test(norm(r[c])))); if (lc == null) return null;
-  const L = {}; rows.slice(0, 80).forEach((r, i) => { const k = norm(r[lc]); if (k && !(k in L)) L[k] = i; });
+  const lc = [0, 1, 2, 3, 4, 5].find(c => rows.slice(0, 80).some(r => /^(위플코드|제품코드|상품코드)$/.test(hnorm(r[c])))); if (lc == null) return null;
+  const L = {}; rows.slice(0, 80).forEach((r, i) => { const k = hnorm(r[lc]); if (k && !(k in L)) L[k] = i; });
   const ci = L['위플코드'] ?? L['제품코드'] ?? L['상품코드']; if (L['센터정산액'] == null) return null;
   const head = rows[ci], has = v => v !== '' && v != null && String(v).trim() !== '';
-  const F = [['상품명', ['위플상품명', '상품명'], 0], ['포장재비', ['포장지단가', '포장재비'], 0], ['구성품비', ['과자단가', '구성품비'], 1], ['시스템부업비', ['시스템부업비'], 1], ['센터정산액', ['센터정산액'], 0]]
+  const F = [['상품명', ['위플상품명', '상품명'], 0], ['포장재비', ['포장지단가', '포장재비', '포장재원가', '부자재단가'], 0], ['구성품비', ['과자단가', '과자금액', '구성품비', '구성품금액'], 1], ['카톤비', ['라벨상정보', '라벨상정고', '카톤비'], 0], ['시스템부업비', ['시스템부업비', '시스템작업비'], 1], ['센터정산액', ['센터정산액'], 0]]
     .map(([h, labs, pair]) => [h, labs.map(l => L[l]).find(i => i != null), pair]).filter(x => x[1] != null);
   const out = [['제품코드', ...F.map(x => x[0])]];
   for (let j = lc + 1; j < head.length; j++) {
@@ -801,8 +804,16 @@ function checkTable(rows) {
   }
   return out.length > 1 ? out : null;
 }
-const PCOLS = [['center', /^센터명$/], ['cat', /^(카테고리|분류|상품분류)$/], ['code', /^(제품코드|재품코드|상품코드|위플코드|코드)$/], ['name', /^상품명$/], ['pkg', /^(포장재원가|포장재비)$/], ['comp', /^(구성품금액|구성품비)$/], ['work', /^(시스템작업비|시스템부업비)$/], ['supply', /^(센터공급가|.+센터공급가)$/], ['settle', /^센터정산액$/], ['pay', /^(지급부업비|지급작업비)$/], ['img', /^(이미지주소|이미지|사진)$/]];
-$('#tplBtn').onclick = () => { try { const ws = XLSX.utils.aoa_to_sheet([['센터명', '제품코드', '상품명', '포장재원가', '구성품금액', '시스템작업비', '센터공급가', '센터정산액', '지급부업비', '이미지주소'], [scopeCenter() ? scopeLabel() : '과자답례 - 나무1', 'FA01', '예시 상품', 100, 400, 100, 1050, 950, 80, '']]); ws['!cols'] = Array(10).fill({ wch: 14 }); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '상품등록'); XLSX.writeFile(wb, '상품등록_양식.xlsx'); } catch (e) { toast('다운로드하지 못했습니다. 열 이름: 센터명, 제품코드, 상품명, 포장재원가, 구성품금액, 시스템작업비, 센터공급가, 센터정산액, 지급부업비, 이미지주소'); } };
+// 이름이 딱 맞지 않을 때 비슷한 말로 찾기 (위에서부터 먼저 찾음)
+const PFUZZY = [['code', /코드|품번|sku/i], ['settle', /정산/], ['supply', /공급/], ['pay', /지급/], ['fee', /카톤|라벨|상정/], ['pkg', /포장|부자재/], ['comp', /구성|과자|내용물/], ['work', /부업|작업/], ['img', /이미지|사진|image|img/i], ['name', /상품명|제품명|품명|이름/], ['center', /센터/]];
+function pmap(h) {
+  const used = new Set(), out = [];
+  for (const [k, re] of PCOLS) { const j = h.findIndex((x, i) => !used.has(i) && re.test(x)); if (j >= 0) { used.add(j); out.push([k, j]); } }
+  for (const [k, re] of PFUZZY) { if (out.some(o => o[0] === k)) continue; const j = h.findIndex((x, i) => x && !used.has(i) && re.test(x) && !/합계|총|율|이익|수익|수수료|셀러|소비자|매입/.test(x)); if (j >= 0) { used.add(j); out.push([k, j]); } }
+  return out;
+}
+const PCOLS = [['center', /^(센터명|센터|센터이름)$/], ['cat', /^(카테고리|분류|상품분류)$/], ['code', /^(제품코드|재품코드|상품코드|위플코드|코드|품번|상품번호|제품번호|itemcode|code|sku)$/i], ['name', /^(상품명|제품명|품명|위플상품명|상품이름|제품이름|name)$/i], ['pkg', /^(포장재원가|포장재비|포장재|포장재단가|포장재금액|포장지단가|포장지|포장비|포장원가|부자재|부자재단가|부자재비|부자재원가|부자재금액)$/], ['fee', /^(카톤비|라벨상정보|라벨상정고|라벨비|라벨|상정보|상정고|라벨상정보비)$/], ['comp', /^(구성품금액|구성품비|구성품|구성품원가|구성품단가|구성품가격|과자금액|과자단가|과자비|과자원가|과자가격|내용물원가|내용물)$/], ['work', /^(시스템작업비|시스템부업비|시스템작업|시스템부업|작업단가|작업원가|부업단가)$/], ['supply', /^(센터공급가|.+센터공급가|공급가|공급단가|센터공급단가)$/], ['settle', /^(센터정산액|정산액|정산금액|센터정산금액|정산가|정산단가|센터정산가)$/], ['pay', /^(지급부업비|지급작업비|부업비지급|지급단가|부업비)$/], ['img', /^(이미지주소|이미지|사진|이미지url|사진주소|대표이미지|imageurl|image|img)$/i]];
+$('#tplBtn').onclick = () => { try { const ws = XLSX.utils.aoa_to_sheet([['센터명', '제품코드', '상품명', '포장재원가', '구성품금액', '카톤비', '시스템작업비', '센터공급가', '센터정산액', '지급부업비', '이미지주소'], [scopeCenter() ? scopeLabel() : '과자답례 - 나무1', 'FA01', '예시 상품', 100, 400, 80, 100, 1050, 950, 80, '']]); ws['!cols'] = Array(11).fill({ wch: 14 }); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '상품등록'); XLSX.writeFile(wb, '상품등록_양식.xlsx'); } catch (e) { toast('다운로드하지 못했습니다. 열 이름: 센터명, 제품코드, 상품명, 포장재원가, 구성품금액, 카톤비, 시스템작업비, 센터공급가, 센터정산액, 지급부업비, 이미지주소'); } };
 $('#pUpBtn').onclick = () => $('#pFile').click();
 $('#catBtn').onclick = () => $('#cFile').click();
 $('#cFile').onchange = async e => {
@@ -838,7 +849,7 @@ $('#pFile').onchange = async e => {
     const pick = tables.length > 1 ? await pickSheets(tables) : tables; if (!pick) return;
     for (const { rows, H } of pick) {
       nohead = false; diag.push(`'${rows.sheet}' 시트 ${H.i + 1}행 머리글, 아래 ${rows.length - H.i - 1}행`);
-      const map = PCOLS.map(([k, re]) => [k, H.h.findIndex(x => re.test(x))]).filter(x => x[1] >= 0 && x[0] !== 'cat'), cc = catCols(rows[H.i]);
+      const map = pmap(H.h).filter(x => x[0] !== 'cat'), cc = catCols(rows[H.i]);
       for (const r of rows.slice(H.i + 1)) {
         const o = {}; for (const [k, j] of map) o[k] = r[j];
         const code = String(o.code ?? '').trim(); if (!code) continue;
@@ -852,8 +863,8 @@ $('#pFile').onchange = async e => {
         if (!cid) { noCenter++; continue; }
         for (const c of cid === -1 ? activeCenters().map(x => x.id) : [cid]) {
         const cid = c, cur = S.products[cid + '|' + code] || D.products.find(p => p.center_id === cid && p.code === code);
-        const p = cur ? { code, name: cur.name, img: cur.img, pkg: cur.pkg, comp: cur.comp, work: cur.work, pay: cur.pay, supply: cur.supply, settle: cur.settle } : { code, name: '', img: '', pkg: 0, comp: 0, work: 0, pay: 0, supply: 0, settle: 0 };
-        for (const [k] of map) { if (k === 'code' || k === 'center') continue; const v = o[k] ?? ''; p[k] = k === 'name' ? String(v).trim() : k === 'img' ? (String(v).match(URL_RE) || [''])[0] : num(v); }  // 빈 칸은 빈 값(0)으로 저장
+        const p = cur ? { code, name: cur.name, img: cur.img, pkg: cur.pkg, comp: cur.comp, fee: cur.fee ?? null, work: cur.work, pay: cur.pay, supply: cur.supply, settle: cur.settle } : { code, name: '', img: '', pkg: 0, comp: 0, fee: null, work: 0, pay: 0, supply: 0, settle: 0 };
+        for (const [k] of map) { if (k === 'code' || k === 'center') continue; const v = o[k] ?? ''; p[k] = k === 'name' ? String(v).trim() : k === 'img' ? (String(v).match(URL_RE) || [''])[0] : k === 'fee' ? (String(v).trim() === '' ? null : num(v)) : num(v); }  // 빈 칸은 빈 값(0)으로 저장
         if (cc.length) p.cat = catVal(r, cc);
         if (!p.img && S.images[code]) p.img = S.images[code]; if (!p.name) p.name = code;
         (groups[cid] ||= []).push(p);
@@ -1104,13 +1115,13 @@ function startCell(td) {
   inp.onblur = () => finish();
 }
 async function saveCell(p, f, raw, td) {
-  const txt = f === 'name' || f === 'cat', val = txt ? raw.replace(/\s*>\s*/g, ' > ').trim() : num(raw), before = f === 'name' ? p.name : f === 'cat' ? (p.cat || '') : num(p[f]);
+  const txt = f === 'name' || f === 'cat', val = txt ? raw.replace(/\s*>\s*/g, ' > ').trim() : f === 'fee' && !String(raw).trim() ? null : num(raw), before = f === 'name' ? p.name : f === 'cat' ? (p.cat || '') : f === 'fee' ? (p.fee ?? null) : num(p[f]);
   const tw = $('#ptbl'), sl = tw.scrollLeft;
   if (f === 'name' && !val) { toast('상품명은 비워둘 수 없어요.'); renderProducts(); tw.scrollLeft = sl; return; }
   if (val === before) { renderProducts(); tw.scrollLeft = sl; return; }
   const row = D.products.find(x => x.center_id === p.cid && x.code === p.code);
-  const item = { code: p.code, name: p.name, img: p.img || '', pkg: num(p.pkg), comp: num(p.comp), work: num(p.work), pay: num(p.pay), supply: num(p.supply), settle: num(p.settle), [f]: val };
-  td.classList.remove('editing'); td.classList.add('saving'); td.textContent = txt ? val : won(val);
+  const item = { code: p.code, name: p.name, img: p.img || '', pkg: num(p.pkg), comp: num(p.comp), fee: p.fee ?? null, work: num(p.work), pay: num(p.pay), supply: num(p.supply), settle: num(p.settle), [f]: val };
+  td.classList.remove('editing'); td.classList.add('saving'); td.textContent = txt ? val : val == null ? '자동' : won(val);
   if (row) row[f] = val; build(); 
   try { await api('products', 'PUT', { center_id: p.cid, items: [item] }); }
   catch (err) { if (row) row[f] = before; build(); toast('저장하지 못했습니다: ' + err.message); }
