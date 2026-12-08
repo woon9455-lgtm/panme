@@ -274,6 +274,7 @@ th.ck,td.ck{width:38px;text-align:center;padding-left:8px;padding-right:4px}td.c
 
 <!-- 판매현황 -->
 <section id="v-sales">
+  <div class="scope cats hidden" id="sCatBox"></div>
   <div class="card"><div class="card-b bar">
     <div class="seg" id="unitSeg"><button data-u="month" class="on">월별</button><button data-u="year">연도별</button></div>
     <div class="bar"><select id="from" aria-label="시작"></select><span class="muted">~</span><select id="to" aria-label="끝"></select></div>
@@ -504,7 +505,8 @@ function addTo(acc, p, qty) {
 const zero = () => ({ qty: 0, pkg: 0, fee: 0, comp: 0, sum: 0, work: 0, box: 0, ship: 0, wsum: 0, cost: 0, settle: 0, profit: 0, cSettle: 0, cQty: 0, noCost: new Set(), missing: new Set() });
 function periodRows() {
   const out = {};
-  for (const [k, v] of Object.entries(S.sales)) { const key = ui.unit === 'year' ? k.slice(0, 4) : k; const o = out[key] || (out[key] = {}); for (const [c, q] of Object.entries(v.rows)) o[c] = (o[c] || 0) + q; }
+  const sc = ui.scat || '', ok = c => !sc || (S.products[c] && inCat(S.products[c], sc));  // 판매현황 카테고리로 거르기
+  for (const [k, v] of Object.entries(S.sales)) { const key = ui.unit === 'year' ? k.slice(0, 4) : k; const o = out[key] || (out[key] = {}); for (const [c, q] of Object.entries(v.rows)) if (ok(c)) o[c] = (o[c] || 0) + q; }
   return out;
 }
 const label = k => ui.unit === 'year' ? k + '년' : k.slice(0, 4) + '.' + k.slice(5);
@@ -521,6 +523,7 @@ function vlines(t) { if (!t) return; const hr = t.tHead.rows[t.tHead.rows.length
 
 /* ---------- 판매현황 ---------- */
 function renderSales() {
+  { const allP = Object.values(S.products); if (ui.scat && !allP.some(p => inCat(p, ui.scat))) ui.scat = ''; if (needPick()) { $('#sCatBox').classList.add('hidden'); } else renderCatBox(allP, $('#sCatBox'), ui.scat); }
   const all = periodRows(), keys = Object.keys(all).sort();
   for (const b of $('#unitSeg').children) b.classList.toggle('on', b.dataset.u === ui.unit);
   const opts = keys.map(k => `<option value="${esc(k)}">${esc(label(k))}</option>`).join('');
@@ -547,7 +550,7 @@ function renderSales() {
   for (const k of prevKeys) for (const [c, q] of Object.entries(all[k])) { const p = S.products[c]; if (p) addTo(prev, p, q); else prev.qty += q; }
   const ch = (a, b) => { if (!prevKeys.length || !b) return '<small>직전 기간 자료 없음</small>'; const r = a / b - 1; return `<small class="${r >= 0 ? 'up' : 'down'}">${r >= 0 ? '▲' : '▼'} ${Math.abs(r * 100).toFixed(1)}%</small> <small>직전 기간 대비</small>`; };
   const anyCost = tot.cQty > 0, rng = sel.length > 1 ? `${label(sel[0])} ~ ${label(sel[sel.length - 1])}` : label(sel[0]);
-  $('#rngT').textContent = `${scopeLabel()} · ${rng} · ${sel.length}${ui.unit === 'month' ? '개월' : '년'}`;
+  $('#rngT').textContent = `${scopeLabel()}${ui.scat ? ' · ' + ui.scat : ''} · ${rng} · ${sel.length}${ui.unit === 'month' ? '개월' : '년'}`;
   $('#kpis').innerHTML = [
     ['센터정산액', won(tot.settle) + '원', ch(tot.settle, prev.settle), 'main'],
     ['판매수량', won(tot.qty) + '개', ch(tot.qty, prev.qty)],
@@ -667,18 +670,19 @@ function renderProducts() {
   vlines($('#ptbl table'));
 }
 // 센터 선택 아래 카테고리 표: 대분류 | 중분류 | 소분류. 누르면 그 카테고리 상품만 보임
-function renderCatBox(all) {
-  const el = $('#catBox'), cnt = {}, kids = {};
+function renderCatBox(all, el = $('#catBox'), sel = ui.pcat) {
+  const cnt = {}, kids = {};
   for (const p of all) { const parts = String(p.cat || '').split(' > ').filter(Boolean);
     for (let i = 1; i <= parts.length; i++) { const k = parts.slice(0, i).join(' > '), par = parts.slice(0, i - 1).join(' > '); cnt[k] = (cnt[k] || 0) + 1; (kids[par] ||= new Set()).add(k); } }
   if (!kids['']) { el.classList.add('hidden'); el.innerHTML = ''; return; }
   el.classList.remove('hidden');
-  const cur = ui.pcat && ui.pcat !== '-' ? ui.pcat : '', parts = cur ? cur.split(' > ') : [], names = ['대분류', '중분류', '소분류', '세부분류', '세부분류'];
+  const cur = sel && sel !== '-' ? sel : '', parts = cur ? cur.split(' > ') : [], names = ['대분류', '중분류', '소분류', '세부분류', '세부분류'];
   const lv = [''];  // 고른 단계까지 + 그 아래 한 단계를 차례로 보여줌
   for (let i = 1; i <= parts.length; i++) lv.push(parts.slice(0, i).join(' > '));
   const rows = lv.filter(par => kids[par]).map((par, d) => `<div class="tc">${names[d] || '세부분류'}</div><div class="tn">${[...kids[par]].sort((x, y) => x.localeCompare(y, 'ko')).map(k => `<button class="pick ${cur === k || cur.startsWith(k + ' > ') ? 'on' : ''}" data-cat="${esc(k)}">${esc(k.split(' > ').pop())}<small>${won(cnt[k])}</small></button>`).join('')}</div>`).join('');
   el.innerHTML = `<div class="scope-top"><b>카테고리</b>${cur ? `<span class="pill info">${esc(cur)}</span><button class="btn sm" data-cat="">전체 보기</button>` : ''}<span class="hint">카테고리를 누르면 그 카테고리 상품만 보여요. 한 번 더 누르면 한 단계 위로 돌아가요.</span></div><div class="tree">${rows}</div>`;
 }
+$('#sCatBox').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; const k = b.dataset.cat; ui.scat = k && k === ui.scat ? k.split(' > ').slice(0, -1).join(' > ') : k; ui.focus = ''; ui.page = 1; renderSales(); };
 $('#catBox').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; const k = b.dataset.cat; ui.pcat = k && k === ui.pcat ? k.split(' > ').slice(0, -1).join(' > ') : k; ui.recent = null; ui.ppage = 1; renderProducts(); };
 const codeBtn = c => `<button type="button" class="codecp" data-copy="${esc(c)}" title="눌러서 코드 복사">${esc(c)}</button>`;
 async function copyText(t) {
