@@ -736,7 +736,7 @@ $('#iFile').onchange = async e => {
 };
 
 /* 상품 엑셀 등록 */
-const PCOLS = [['center', /^센터명$/], ['cat', /^(카테고리|분류|상품분류)$/], ['code', /^(제품코드|재품코드|상품코드|위플코드|코드)$/], ['name', /^상품명$/], ['pkg', /^포장재원가$/], ['comp', /^구성품금액$/], ['work', /^시스템작업비$/], ['supply', /^센터공급가$/], ['settle', /^센터정산액$/], ['pay', /^(지급부업비|지급작업비)$/], ['img', /^(이미지주소|이미지|사진)$/]];
+const PCOLS = [['center', /^센터명$/], ['cat', /^(카테고리|분류|상품분류)$/], ['code', /^(제품코드|재품코드|상품코드|위플코드|코드)$/], ['name', /^상품명$/], ['pkg', /^포장재원가$/], ['comp', /^구성품금액$/], ['work', /^시스템작업비$/], ['supply', /^(센터공급가|.+센터공급가)$/], ['settle', /^센터정산액$/], ['pay', /^(지급부업비|지급작업비)$/], ['img', /^(이미지주소|이미지|사진)$/]];
 $('#tplBtn').onclick = () => { try { const ws = XLSX.utils.aoa_to_sheet([['센터명', '제품코드', '상품명', '포장재원가', '구성품금액', '시스템작업비', '센터공급가', '센터정산액', '지급부업비', '이미지주소'], [scopeCenter() ? scopeLabel() : '과자답례 - 나무1', 'FA01', '예시 상품', 100, 400, 100, 1050, 950, 80, '']]); ws['!cols'] = Array(10).fill({ wch: 14 }); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '상품등록'); XLSX.writeFile(wb, '상품등록_양식.xlsx'); } catch (e) { toast('다운로드하지 못했습니다. 열 이름: 센터명, 제품코드, 상품명, 포장재원가, 구성품금액, 시스템작업비, 센터공급가, 센터정산액, 지급부업비, 이미지주소'); } };
 $('#pUpBtn').onclick = () => $('#pFile').click();
 $('#catBtn').onclick = () => $('#cFile').click();
@@ -761,7 +761,7 @@ $('#pFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const ck = v => norm(v).replace(/[-_·.]/g, ''), byName = Object.fromEntries(D.centers.filter(c => c.status === 'active').map(c => [ck(c.name), c.id]));
-    const groups = {}; let nohead = true, onlyEx = 0, noCenter = 0; const diag = [];
+    const groups = {}; let nohead = true, onlyEx = 0, noCenter = 0, toAll = null; const diag = [];
     for (const rows of grid(await readFile(f))) {
       const H = findHeader(rows, [PCOLS.find(c => c[0] === 'code')[1]]); if (!H) continue;
       nohead = false; diag.push(`'${rows.sheet}' 시트 ${H.i + 1}행 머리글, 아래 ${rows.length - H.i - 1}행`);
@@ -770,13 +770,21 @@ $('#pFile').onchange = async e => {
         const o = {}; for (const [k, j] of map) o[k] = r[j];
         const code = String(o.code ?? '').trim(); if (!code) continue;
         if (code === 'FA01' && String(o.name).trim() === '예시 상품') { onlyEx++; continue; }
-        const cid = ADM() ? (byName[ck(o.center)] || scopeCenter()) : scopeCenter(); if (!cid) { noCenter++; continue; }
-        const cur = S.products[cid + '|' + code] || D.products.find(p => p.center_id === cid && p.code === code);
+        let cid = ADM() ? (byName[ck(o.center)] || scopeCenter()) : scopeCenter();
+        // 센터명 열이 없는 상품목록 파일 + 본사가 센터를 안 고름 → 모든 센터에 넣을지 한 번 묻기
+        if (!cid && ADM() && !map.some(m => m[0] === 'center')) {
+          if (toAll == null) toAll = await ask('모든 센터에 등록', `이 파일에는 센터명 열이 없어요.\n지금 열린 센터 ${activeCenters().length}곳 모두에 상품을 등록할까요?\n한 센터에만 넣으려면 취소하고 위에서 센터를 먼저 골라주세요.`, '모든 센터에 등록');
+          if (toAll) cid = -1;
+        }
+        if (!cid) { noCenter++; continue; }
+        for (const c of cid === -1 ? activeCenters().map(x => x.id) : [cid]) {
+        const cid = c, cur = S.products[cid + '|' + code] || D.products.find(p => p.center_id === cid && p.code === code);
         const p = cur ? { code, name: cur.name, img: cur.img, pkg: cur.pkg, comp: cur.comp, work: cur.work, pay: cur.pay, supply: cur.supply, settle: cur.settle } : { code, name: '', img: '', pkg: 0, comp: 0, work: 0, pay: 0, supply: 0, settle: 0 };
         for (const [k] of map) { if (k === 'code' || k === 'center') continue; const v = o[k] ?? ''; p[k] = k === 'name' ? String(v).trim() : k === 'img' ? (String(v).match(URL_RE) || [''])[0] : num(v); }  // 빈 칸은 빈 값(0)으로 저장
         if (cc.length) p.cat = catVal(r, cc);
         if (!p.img && S.images[code]) p.img = S.images[code]; if (!p.name) p.name = code;
         (groups[cid] ||= []).push(p);
+        }
       }
     }
     const total = Object.values(groups).reduce((s, g) => s + g.length, 0);
