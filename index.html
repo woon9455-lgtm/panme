@@ -526,9 +526,9 @@ function renderSales() {
   const opts = keys.map(k => `<option value="${esc(k)}">${esc(label(k))}</option>`).join('');
   $('#from').innerHTML = opts; $('#to').innerHTML = opts;
   const kSig = ui.unit + '|' + keys.join(',');
-  if (ui.kSig !== kSig) { const wasLast = !ui.to || ui.to === ui.lastKey; ui.kSig = kSig; if (wasLast || !keys.includes(ui.to)) { ui.to = keys[keys.length - 1] || ''; ui.from = keys[Math.max(0, keys.length - 12)] || ''; } ui.lastKey = keys[keys.length - 1] || ''; }
-  if (!keys.includes(ui.from)) ui.from = keys[Math.max(0, keys.length - 12)] || '';
+  if (ui.kSig !== kSig) { const wasLast = !ui.to || ui.to === ui.lastKey; ui.kSig = kSig; if (wasLast || !keys.includes(ui.to)) { ui.to = keys[keys.length - 1] || ''; ui.from = ui.to; } ui.lastKey = keys[keys.length - 1] || ''; }
   if (!keys.includes(ui.to)) ui.to = keys[keys.length - 1] || '';
+  if (!keys.includes(ui.from)) ui.from = ui.to;  // 처음 열면 가장 최근 한 달만
   if (ui.from > ui.to) [ui.from, ui.to] = [ui.to, ui.from];
   $('#from').value = ui.from; $('#to').value = ui.to;
   const sel = keys.filter(k => k >= ui.from && k <= ui.to);
