@@ -505,8 +505,10 @@ const F = ['pkg', 'fee', 'comp', 'sum', 'work', 'box', 'ship', 'wsum', 'cost', '
 function addTo(acc, p, qty) {
   const u = unit(p); acc.qty += qty; acc.settle += u.settle * qty;
   if (u.hasCost) { for (const f of F) if (f !== 'settle') acc[f] += u[f] * qty; acc.cSettle += u.settle * qty; acc.cQty += qty; } else acc.noCost.add(p.key);
+  // 실부업비를 넣은 상품만 따로 모아 실정산 계산
+  if (u.hasCost && u.paySet) { acc.pay += u.pay * qty; acc.pWork += u.work * qty; acc.realProfit += u.realProfit * qty; acc.pSettle += u.settle * qty; acc.pQty += qty; }
 }
-const zero = () => ({ qty: 0, pkg: 0, fee: 0, comp: 0, sum: 0, work: 0, box: 0, ship: 0, wsum: 0, cost: 0, settle: 0, profit: 0, cSettle: 0, cQty: 0, noCost: new Set(), missing: new Set() });
+const zero = () => ({ qty: 0, pkg: 0, fee: 0, comp: 0, sum: 0, work: 0, box: 0, ship: 0, wsum: 0, cost: 0, settle: 0, profit: 0, cSettle: 0, cQty: 0, pay: 0, pWork: 0, realProfit: 0, pSettle: 0, pQty: 0, noCost: new Set(), missing: new Set() });
 function periodRows() {
   const out = {};
   const sc = ui.scat || '', ok = c => !sc || (S.products[c] && inCat(S.products[c], sc));  // 판매현황 카테고리로 거르기
@@ -609,10 +611,13 @@ function renderSales() {
 
   // 표
   const cell = (v, ok = true) => ok ? won(v) : '<span class="muted">–</span>';
-  const money = (a, ok) => `<td>${cell(a.pkg, ok)}</td><td>${cell(a.fee, ok)}</td><td>${cell(a.comp, ok)}</td><td class="sumc">${cell(a.sum, ok)}</td><td>${cell(a.work, ok)}</td><td>${cell(a.box, ok)}</td><td>${cell(a.ship, ok)}</td><td class="sumc">${cell(a.wsum, ok)}</td><td class="sumc tot">${cell(a.cost, ok)}</td><td><b>${won(a.settle)}</b></td><td class="${ok ? (a.profit >= 0 ? 'pos' : 'neg') : ''}">${ok ? pct(a.profit / (a.cSettle || a.settle)) : '<span class="muted">–</span>'}</td>`;
+  const dash = '<span class="muted">–</span>', sgn = v => (v > 0 ? '+' : '') + won(v);
+  // 실정산: 실부업비(개) · 실부업비 · 부업비차액(+ 더 줌 / − 덜 줌) · 실이익율
+  const real = (a, row) => { const has = a.pQty > 0, d = a.pay - a.pWork; return `<td class="c6 vs">${has && row ? won(a.pay / a.pQty) : dash}</td><td class="c6">${has ? won(a.pay) : dash}</td><td class="c6 ${has ? (d > 0 ? 'neg' : d < 0 ? 'pos' : '') : ''}">${has ? sgn(d) : dash}</td><td class="c6 ${has ? (a.realProfit >= 0 ? 'pos' : 'neg') : ''}">${has && a.pSettle ? pct(a.realProfit / a.pSettle) : dash}</td>`; };
+  const money = (a, ok, row = true) => `<td>${cell(a.pkg, ok)}</td><td>${cell(a.fee, ok)}</td><td>${cell(a.comp, ok)}</td><td class="sumc">${cell(a.sum, ok)}</td><td class="vs">${ok && row && a.cQty ? won(a.work / a.cQty) : dash}</td><td>${cell(a.work, ok)}</td><td>${cell(a.box, ok)}</td><td>${cell(a.ship, ok)}</td><td class="sumc">${cell(a.wsum, ok)}</td><td class="sumc tot">${cell(a.cost, ok)}</td><td><b>${won(a.settle)}</b></td><td class="${ok ? (a.profit >= 0 ? 'pos' : 'neg') : ''}">${ok ? pct(a.profit / (a.cSettle || a.settle)) : '<span class="muted">–</span>'}</td>${real(a, row)}`;
   const st = ui.sort, S2 = (l, k, c) => sth(l, k, st, c);
-  const head2 = S2('포장재원가', 'pkg', 'g1 vs') + S2('라벨+상정보', 'fee', 'g1') + S2('구성품금액', 'comp', 'g1') + S2('매입원가합', 'sum', 'g1 sumc') + S2('시스템부업비', 'work', 'g5 vs') + S2('카톤비', 'box', 'g5') + S2('배송작업비', 'ship', 'g5') + S2('작업비합', 'wsum', 'g5 sumc') + S2('총 매입원가', 'cost', 'sumc tot vs') + S2('센터정산가', 'settle', 'g2 vs') + S2('센터이익율', 'rate', 'g2');
-  const grp = (n, m) => `<tr><th class="grp" colspan="${n}"></th><th class="grp vs" colspan="${m}"></th><th class="grp g1 vs" colspan="4">매입</th><th class="grp g5 vs" colspan="4">작업비</th><th class="grp vs"></th><th class="grp g2 vs" colspan="2">센터</th></tr>`;
+  const head2 = S2('포장재원가', 'pkg', 'g1 vs') + S2('라벨+상정보', 'fee', 'g1') + S2('구성품금액', 'comp', 'g1') + S2('매입원가합', 'sum', 'g1 sumc') + S2('시스템부업비(개)', 'workU', 'g5 vs') + S2('시스템부업비', 'work', 'g5') + S2('카톤비', 'box', 'g5') + S2('배송작업비', 'ship', 'g5') + S2('작업비합', 'wsum', 'g5 sumc') + S2('총 매입원가', 'cost', 'sumc tot vs') + S2('센터정산가', 'settle', 'g2 vs') + S2('센터이익율', 'rate', 'g2') + S2('실부업비(개)', 'payU', 'g6 vs') + S2('실부업비', 'pay', 'g6') + S2('부업비차액', 'diff', 'g6') + S2('실이익율', 'rrate', 'g6');
+  const grp = (n, m) => `<tr><th class="grp" colspan="${n}"></th><th class="grp vs" colspan="${m}"></th><th class="grp g1 vs" colspan="4">매입</th><th class="grp g5 vs" colspan="5">작업비</th><th class="grp vs"></th><th class="grp g2 vs" colspan="2">센터</th><th class="grp g6 vs" colspan="4">센터 실정산</th></tr>`;
   const q = ui.q.trim().toLowerCase();
   const fk = ui.focus && sel.includes(ui.focus) ? ui.focus : '', fsel = fk ? [fk] : sel, ftot = fk ? per[fk] : tot;
   $('#tblT').textContent = '상품별 조회 · ' + (fk ? label(fk) : rng); $('#unfocus').classList.toggle('hidden', !fk);
@@ -620,10 +625,10 @@ function renderSales() {
   for (const k of fsel) for (const [c, qn] of Object.entries(all[k])) by[c] = (by[c] || 0) + qn;
   let list = Object.entries(by).map(([c, qn]) => { const p = S.products[c] || { key: c, cid: +c.split('|')[0], code: c.split('|').slice(1).join('|'), name: '(미등록 상품)', center: CEN[c.split('|')[0]]?.name || '', settle: 0 }; const a = zero(); addTo(a, p, qn); return { p, a, ok: unit(p).hasCost }; });
   if (q) list = list.filter(r => (r.p.code + ' ' + r.p.name + ' ' + r.p.center).toLowerCase().includes(q));
-  sortBy(list, st, (r, k) => k === 'code' || k === 'name' || k === 'center' ? r.p[k] : k === 'unit' ? num(r.p.settle) : k === 'qty' || k === 'settle' ? r.a[k] : !r.ok ? null : k === 'rate' ? (r.a.settle ? r.a.profit / r.a.settle : null) : r.a[k]);
+  sortBy(list, st, (r, k) => k === 'code' || k === 'name' || k === 'center' ? r.p[k] : k === 'unit' ? num(r.p.settle) : k === 'qty' || k === 'settle' ? r.a[k] : !r.ok ? null : k === 'rate' ? (r.a.settle ? r.a.profit / r.a.settle : null) : k === 'workU' ? (r.a.cQty ? r.a.work / r.a.cQty : null) : ['payU', 'pay', 'diff', 'rrate'].includes(k) ? (!r.a.pQty ? null : k === 'payU' ? r.a.pay / r.a.pQty : k === 'pay' ? r.a.pay : k === 'diff' ? r.a.pay - r.a.pWork : r.a.realProfit / r.a.pSettle) : r.a[k]);
   const per_ = 50, pages = Math.max(1, Math.ceil(list.length / per_)); ui.page = Math.min(ui.page, pages);
   const view = list.slice((ui.page - 1) * per_, ui.page * per_);
-  $('#tbl').innerHTML = list.length ? `<table><thead>${grp(4, 2)}<tr>${S2('센터명', 'center')}${S2('제품코드', 'code')}<th>사진</th>${S2('상품명', 'name')}${S2('판매수량', 'qty', 'vs')}${S2('단가(정산)', 'unit')}${head2}</tr></thead><tbody>${view.map(({ p, a, ok }) => `<tr class="click" data-c="${esc(p.key)}"><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td><td class="c">${img(p.img)}</td><td class="l name">${esc(p.name)}${ok ? '' : ' <span class="pill warn">원가 미입력</span>'}</td><td>${won(a.qty)}</td><td>${won(num(p.settle))}</td>${money(ok ? a : Object.assign(a, { cSettle: a.settle }), ok)}</tr>`).join('')}</tbody><tfoot><tr><td class="l" colspan="4">합계 (${list.length}개 상품)</td><td>${won(list.reduce((s, r) => s + r.a.qty, 0))}</td><td></td>${money(ftot, ftot.cQty > 0)}</tr></tfoot></table>` : '<div class="empty"><strong>검색 결과가 없습니다</strong></div>';
+  $('#tbl').innerHTML = list.length ? `<table><thead>${grp(4, 2)}<tr>${S2('센터명', 'center')}${S2('제품코드', 'code')}<th>사진</th>${S2('상품명', 'name')}${S2('판매수량', 'qty', 'vs')}${S2('단가(정산)', 'unit')}${head2}</tr></thead><tbody>${view.map(({ p, a, ok }) => `<tr class="click" data-c="${esc(p.key)}"><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td><td class="c">${img(p.img)}</td><td class="l name">${esc(p.name)}${ok ? '' : ' <span class="pill warn">원가 미입력</span>'}</td><td>${won(a.qty)}</td><td>${won(num(p.settle))}</td>${money(ok ? a : Object.assign(a, { cSettle: a.settle }), ok)}</tr>`).join('')}</tbody><tfoot><tr><td class="l" colspan="4">합계 (${list.length}개 상품)</td><td>${won(list.reduce((s, r) => s + r.a.qty, 0))}</td><td></td>${money(ftot, ftot.cQty > 0, false)}</tr></tfoot></table>` : '<div class="empty"><strong>검색 결과가 없습니다</strong></div>';
   $('#pg1').innerHTML = pager(pages, ui.page, 'p1');
   vlines($('#tbl table'));
 }
@@ -663,7 +668,7 @@ function renderProducts() {
   $('#imgInfo').textContent = `${scopeLabel()} · 상품 ${won(all.length)}개 · 사진 연결 ${won(linked)}개` + (ADM() ? ` · 이미지주소 ${won(ni)}개 보유` : '');
   const per = 50, pages = Math.max(1, Math.ceil(list.length / per)); ui.ppage = Math.min(ui.ppage, pages);
   const v = list.slice((ui.ppage - 1) * per, ui.ppage * per);
-  $('#ptbl').innerHTML = list.length ? `<table><thead><tr><th class="grp" colspan="6"></th><th class="grp g1 vs" colspan="4">매입</th><th class="grp g5 vs" colspan="4">작업비</th><th class="grp vs"></th><th class="grp g2 vs" colspan="2">센터</th><th class="grp g6 vs" colspan="3">실부업비</th><th class="grp vs"></th></tr>
+  $('#ptbl').innerHTML = list.length ? `<table><thead><tr><th class="grp" colspan="6"></th><th class="grp g1 vs" colspan="4">매입</th><th class="grp g5 vs" colspan="4">작업비</th><th class="grp vs"></th><th class="grp g2 vs" colspan="2">센터</th><th class="grp g6 vs" colspan="3">센터 실정산</th><th class="grp vs"></th></tr>
   <tr><th class="ck"><input type="checkbox" id="pAll" aria-label="이 페이지 모두 선택" ${v.length && v.every(p => ui.psel.has(p.key)) ? 'checked' : ''}></th><th>사진</th>${P('센터명', 'center')}${P('제품코드', 'code')}${P('상품명', 'name')}${P('카테고리', 'cat')}${P('포장재원가', 'pkg', 'g1 vs')}${P('라벨+상정보', 'fee', 'g1')}${P('구성품금액', 'comp', 'g1')}${P('매입원가합', 'sum', 'g1 sumc')}${P('시스템부업비', 'work', 'g5 vs')}${P('카톤비', 'box', 'g5')}${P('배송작업비', 'ship', 'g5')}${P('작업비합', 'wsum', 'g5 sumc')}${P('총 매입원가', 'cost', 'sumc tot vs')}${P('센터정산가', 'settle', 'g2 vs')}${P('센터이익율', 'rate', 'g2')}${P('실부업비', 'pay', 'g6 vs')}${P('부업비차액', 'diff', 'g6')}${P('실이익율', 'rrate', 'g6')}<th class="vs"></th></tr></thead>
   <tbody>${v.map(p => { const u = unit(p), ok = u.hasCost, d = x => ok ? won(x) : '<span class="muted">–</span>';
     const e = (f, html, c = '') => `<td class="ed ${c}" data-k="${esc(p.key)}" data-f="${f}" tabindex="-1">${html}</td>`, z = f => num(p[f]) ? won(p[f]) : '<span class="muted">–</span>';
