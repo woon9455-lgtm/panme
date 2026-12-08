@@ -65,6 +65,7 @@ td .bar{flex-wrap:nowrap}
 .kpi span{display:block;color:var(--sub);font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi strong{display:block;font-size:clamp(18px,1.7vw,26px);overflow:hidden;text-overflow:ellipsis;font-weight:800;letter-spacing:-.02em;margin:3px 0 2px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .kpi small{font-size:12.5px;color:var(--sub)}.kpi div.s{line-height:1.35;word-break:keep-all}
+.kpi.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:0}.kpi.split>div{padding:14px 16px;min-width:0}.kpi.split>.real{border-left:1px solid var(--line);background:light-dark(#fffaf2,#2a2219)}.kpi.split>.real span{color:light-dark(#a35a00,#f0b968)}
 .kpi.main{border-color:color-mix(in srgb,var(--blue) 40%,var(--line));background:var(--panel);border-top:3px solid var(--blue)}
 .up{color:var(--blue)}.down{color:var(--red)}
 .chart{position:relative;height:300px;margin-top:4px;user-select:none}
@@ -91,6 +92,7 @@ td .bar{flex-wrap:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--sub)}
 .legend span{white-space:nowrap}.legend i{display:inline-block;width:11px;height:11px;margin-right:5px;vertical-align:-1px}
 .tw{overflow-x:auto}
+#tbl,#ptbl{overflow:auto;max-height:calc(100vh - 150px);overscroll-behavior-x:contain}#tbl thead th,#ptbl thead th{position:sticky;z-index:2}#tbl thead tr:first-child th,#ptbl thead tr:first-child th{top:0}#tbl thead tr+tr th,#ptbl thead tr+tr th{top:27px}#tbl thead th:not([class*=g]),#ptbl thead th:not([class*=g]){background:var(--panel)}th.fold{cursor:pointer;user-select:none;white-space:nowrap}th.fold:hover{filter:brightness(.95)}
 table{border-collapse:collapse;width:100%;font-size:13.5px}
 th{background:var(--soft);color:var(--sub);font-weight:700;font-size:12.5px;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:center;vertical-align:middle}
 td.l{text-align:left}td.c{text-align:center}.th,.ph{margin:auto}th.l{text-align:center}
@@ -527,6 +529,19 @@ function toggleSort(st, key) { if (st.k === key) st.d = -st.d; else { st.k = key
 function vlines(t) { if (!t) return; const hr = t.tHead.rows[t.tHead.rows.length - 1], idx = []; let c = 0; for (const th of hr.cells) { if (th.classList.contains('vs')) idx.push(c); c += th.colSpan; }
   for (const tr of t.querySelectorAll('tbody tr, tfoot tr')) { let i = 0; for (const td of tr.cells) { if (idx.includes(i)) td.classList.add('vs'); i += td.colSpan; } } }
 
+// 묶음 열 접기: 묶음 제목(매입·작업비·센터·센터 실정산)을 누르면 마지막 열(합계)만 남기고 접힘. 다시 누르면 펼침
+const FOLD = new Set(JSON.parse(localStorage.getItem('cs.fold') || '[]'));
+function fold(t, tag) {
+  if (!t || t.tHead.rows.length < 2) return; const g = t.tHead.rows[0], hide = new Set(); let c = 0;
+  for (const th of g.cells) { const name = th.dataset.g || th.textContent.trim(), n = +(th.dataset.n || th.colSpan);
+    if (name && n > 1) { const key = tag + ':' + name, on = FOLD.has(key); th.dataset.g = name; th.dataset.n = n; th.dataset.fold = key; th.classList.add('fold');
+      th.title = on ? '눌러서 펼치기' : '눌러서 접기 (합계 열만 남김)'; th.innerHTML = `${on ? '▸' : '▾'} ${esc(name)}`;
+      if (on) { for (let i = c; i < c + n - 1; i++) hide.add(i); th.colSpan = 1; } }
+    c += n; }
+  for (const tr of [...t.tHead.rows].slice(1).concat([...t.querySelectorAll('tbody tr, tfoot tr')])) { let i = 0; for (const td of tr.cells) { if (td.colSpan === 1 && hide.has(i)) td.style.display = 'none'; i += td.colSpan; } }
+}
+document.addEventListener('click', e => { const th = e.target.closest('th[data-fold]'); if (!th) return; const k = th.dataset.fold; FOLD.has(k) ? FOLD.delete(k) : FOLD.add(k); localStorage.setItem('cs.fold', JSON.stringify([...FOLD])); th.closest('#ptbl') ? renderProducts() : renderSales(); });
+
 /* ---------- 판매현황 ---------- */
 function renderSales() {
   { const allP = Object.values(S.products); if (ui.scat && !allP.some(p => inCat(p, ui.scat))) ui.scat = ''; if (needPick()) { $('#sCatBox').classList.add('hidden'); } else renderCatBox(allP, $('#sCatBox'), ui.scat); }
@@ -561,8 +576,10 @@ function renderSales() {
     ['센터정산액', won(tot.settle) + '원', ch(tot.settle, prev.settle), 'main'],
     ['판매수량', won(tot.qty) + '개', ch(tot.qty, prev.qty)],
     ['총 매입원가', anyCost ? won(tot.cost) + '원' : '–', anyCost ? '<small>원가 입력 상품 기준</small>' : '<small>원가 미입력</small>'],
-    ['센터이익율', anyCost ? pct(tot.profit / tot.cSettle) : '–', anyCost ? `<small class="${tot.profit >= 0 ? 'up' : 'down'}">센터이익 ${won(tot.profit)}원</small>` : '<small>원가 미입력</small>'],
-  ].map(([t, v, s, c]) => `<div class="kpi ${c || ''}"><span>${t}</span><strong>${v}</strong><div class="s">${s}</div></div>`).join('');
+    ['센터이익율', anyCost ? pct(tot.profit / tot.cSettle) : '–', anyCost ? `<small class="${tot.profit >= 0 ? 'up' : 'down'}">센터이익 ${won(tot.profit)}원</small>` : '<small>원가 미입력</small>', 'split',
+      // 같은 칸을 쪼개 오른쪽에 실부업비 기준 센터 실이익율
+      ['센터 실이익율', tot.pSettle ? pct(tot.realProfit / tot.pSettle) : '–', tot.pSettle ? `<small class="${tot.realProfit >= 0 ? 'up' : 'down'}">실이익 ${won(tot.realProfit)}원</small>` : '<small>실부업비 미입력</small>']],
+  ].map(([t, v, s, c, r]) => r ? `<div class="kpi split"><div><span>${t}</span><strong>${v}</strong><div class="s">${s}</div></div><div class="real"><span>${r[0]}</span><strong>${r[1]}</strong><div class="s">${r[2]}</div></div></div>` : `<div class="kpi ${c || ''}"><span>${t}</span><strong>${v}</strong><div class="s">${s}</div></div>`).join('');
   const nc = tot.noCost.size, ms = tot.missing.size, cn = $('#costNote');
   if (nc || ms) { cn.classList.remove('hidden'); cn.innerHTML = `<span>${nc ? `이 기간에 팔린 상품 중 <b>${nc}개</b>는 원가(포장재원가·구성품금액·작업비)가 비어 있어 원가·수익 계산에서 빠졌습니다.` : ''} ${ms ? `<b>${ms}개</b> 코드는 상품관리에 등록되지 않았습니다.` : ''}</span><a class="btn sm" href="#products" id="goNc">상품관리에서 입력</a>`; }
   else cn.classList.add('hidden');
@@ -630,7 +647,7 @@ function renderSales() {
   const view = list.slice((ui.page - 1) * per_, ui.page * per_);
   $('#tbl').innerHTML = list.length ? `<table><thead>${grp(4, 2)}<tr>${S2('센터명', 'center')}${S2('제품코드', 'code')}<th>사진</th>${S2('상품명', 'name')}${S2('판매수량', 'qty', 'vs')}${S2('단가(정산)', 'unit')}${head2}</tr></thead><tbody>${view.map(({ p, a, ok }) => `<tr class="click" data-c="${esc(p.key)}"><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td><td class="c">${img(p.img)}</td><td class="l name">${esc(p.name)}${ok ? '' : ' <span class="pill warn">원가 미입력</span>'}</td><td>${won(a.qty)}</td><td>${won(num(p.settle))}</td>${money(ok ? a : Object.assign(a, { cSettle: a.settle }), ok)}</tr>`).join('')}</tbody><tfoot><tr><td class="l" colspan="4">합계 (${list.length}개 상품)</td><td>${won(list.reduce((s, r) => s + r.a.qty, 0))}</td><td></td>${money(ftot, ftot.cQty > 0, false)}</tr></tfoot></table>` : '<div class="empty"><strong>검색 결과가 없습니다</strong></div>';
   $('#pg1').innerHTML = pager(pages, ui.page, 'p1');
-  vlines($('#tbl table'));
+  vlines($('#tbl table')); fold($('#tbl table'), 's');
 }
 function img(u) { return u ? `<img class="th" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="ph">없음</div>'; }
 function pager(pages, cur, id) {
@@ -676,7 +693,7 @@ function renderProducts() {
     : `<div class="empty"><strong>${all.length ? '조건에 맞는 상품이 없습니다' : esc(scopeLabel()) + '에 등록된 상품이 없습니다'}</strong>${all.length ? '' : '엑셀 양식에 맞춰 올리거나 개별 등록을 눌러주세요. 판매현황 엑셀을 올릴 때 자동 등록할 수도 있어요.'}</div>`;
   $('#pg2').innerHTML = pager(pages, ui.ppage, 'p2');
   selBar();
-  vlines($('#ptbl table'));
+  vlines($('#ptbl table')); fold($('#ptbl table'), 'p');
 }
 // 센터 선택 아래 카테고리 표: 대분류 | 중분류 | 소분류. 누르면 그 카테고리 상품만 보임
 function renderCatBox(all, el = $('#catBox'), sel = ui.pcat) {
