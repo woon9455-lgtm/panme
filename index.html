@@ -185,6 +185,8 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
 .tree .tb{background:var(--soft);color:var(--ink);justify-content:center;font-weight:800}
 .tree .tc{background:var(--soft);justify-content:center;font-weight:700;border-left:1px solid var(--line)}
 .tree .tn{border-left:1px solid var(--line)}
+.codecp{border:1px dashed transparent;background:none;font:inherit;font-weight:800;color:inherit;padding:3px 6px;cursor:copy}.codecp:hover{border-color:var(--line);background:var(--soft)}.codecp.done{border-color:var(--blue);color:var(--blue)}
+.cats .tree{grid-template-columns:110px minmax(0,1fr)}.cats .tree .tc{border-left:0}.cats .pick small{color:var(--sub);font-weight:500;margin-left:2px}.cats .pick.on small{color:inherit;opacity:.8}.cats .scope-top .btn{margin-left:4px}
 .pick{border:1px solid transparent;background:none;padding:6px 10px;cursor:pointer;color:inherit;font:inherit;min-height:32px}
 .pick:hover{border-color:var(--line);background:var(--panel)}
 .pick.on{background:var(--blue);color:#fff;border-color:var(--blue)}
@@ -296,6 +298,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
 
 <!-- 상품관리 -->
 <section id="v-products" class="hidden">
+  <div class="scope cats hidden" id="catBox"></div>
   <div class="card">
     <div class="card-h"><h2>상품관리</h2>
       <button class="btn" id="tplBtn">엑셀 양식</button>
@@ -606,7 +609,7 @@ function renderSales() {
   sortBy(list, st, (r, k) => k === 'code' || k === 'name' || k === 'center' ? r.p[k] : k === 'unit' ? num(r.p.settle) : k === 'qty' || k === 'settle' ? r.a[k] : !r.ok ? null : k === 'rate' ? (r.a.settle ? r.a.profit / r.a.settle : null) : r.a[k]);
   const per_ = 50, pages = Math.max(1, Math.ceil(list.length / per_)); ui.page = Math.min(ui.page, pages);
   const view = list.slice((ui.page - 1) * per_, ui.page * per_);
-  $('#tbl').innerHTML = list.length ? `<table><thead>${grp(4, 2)}<tr>${S2('센터명', 'center')}${S2('제품코드', 'code')}<th>사진</th>${S2('상품명', 'name')}${S2('판매수량', 'qty', 'vs')}${S2('단가(정산)', 'unit')}${head2}</tr></thead><tbody>${view.map(({ p, a, ok }) => `<tr class="click" data-c="${esc(p.key)}"><td class="c">${esc(p.center || '–')}</td><td class="c"><b>${esc(p.code)}</b></td><td class="c">${img(p.img)}</td><td class="l name">${esc(p.name)}${ok ? '' : ' <span class="pill warn">원가 미입력</span>'}</td><td>${won(a.qty)}</td><td>${won(num(p.settle))}</td>${money(ok ? a : Object.assign(a, { cSettle: a.settle }), ok)}</tr>`).join('')}</tbody><tfoot><tr><td class="l" colspan="4">합계 (${list.length}개 상품)</td><td>${won(list.reduce((s, r) => s + r.a.qty, 0))}</td><td></td>${money(ftot, ftot.cQty > 0)}</tr></tfoot></table>` : '<div class="empty"><strong>검색 결과가 없습니다</strong></div>';
+  $('#tbl').innerHTML = list.length ? `<table><thead>${grp(4, 2)}<tr>${S2('센터명', 'center')}${S2('제품코드', 'code')}<th>사진</th>${S2('상품명', 'name')}${S2('판매수량', 'qty', 'vs')}${S2('단가(정산)', 'unit')}${head2}</tr></thead><tbody>${view.map(({ p, a, ok }) => `<tr class="click" data-c="${esc(p.key)}"><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td><td class="c">${img(p.img)}</td><td class="l name">${esc(p.name)}${ok ? '' : ' <span class="pill warn">원가 미입력</span>'}</td><td>${won(a.qty)}</td><td>${won(num(p.settle))}</td>${money(ok ? a : Object.assign(a, { cSettle: a.settle }), ok)}</tr>`).join('')}</tbody><tfoot><tr><td class="l" colspan="4">합계 (${list.length}개 상품)</td><td>${won(list.reduce((s, r) => s + r.a.qty, 0))}</td><td></td>${money(ftot, ftot.cQty > 0)}</tr></tfoot></table>` : '<div class="empty"><strong>검색 결과가 없습니다</strong></div>';
   $('#pg1').innerHTML = pager(pages, ui.page, 'p1');
   vlines($('#tbl table'));
 }
@@ -636,6 +639,7 @@ function renderProducts() {
   $('#catList').innerHTML = [...new Set(D.products.map(p => p.cat).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">`).join('');
   $('#pCat').innerHTML = catOptions(Object.values(S.products), ui.pcat || '', '모든 카테고리', true);
   if (ui.pcat) list = list.filter(p => inCat(p, ui.pcat));
+  renderCatBox(Object.values(S.products));
   if (q) list = list.filter(p => (p.code + ' ' + p.name + ' ' + p.center + ' ' + (p.cat || '')).toLowerCase().includes(q));
   const ps = ui.psort, P = (l, k, c) => sth(l, k, ps, c);
   sortBy(list, ps, (p, k) => { if (k === 'code' || k === 'name' || k === 'center' || k === 'cat') return p[k] || ''; const u = unit(p); if (k === 'supply' || k === 'settle') return u[k]; if (!u.hasCost) return null; return k === 'rate' ? (u.settle ? u.profit / u.settle : null) : u[k]; });
@@ -647,11 +651,34 @@ function renderProducts() {
   <tr><th>사진</th>${P('센터명', 'center')}${P('제품코드', 'code')}${P('상품명', 'name')}${P('카테고리', 'cat')}${P('포장재원가', 'pkg', 'g1 vs')}${P('구성품금액', 'comp', 'g1')}${P('구성품금액합계', 'sum', 'g1')}${P('카톤비', 'fee', 'g1')}${P('시스템작업비', 'work', 'g1')}${P('시스템원가', 'cost', 'g1')}${P('센터공급가', 'supply', 'g2 vs')}${P('센터정산액', 'settle', 'g2')}${P('시스템수익', 'profit', 'g3 vs')}${P('수익율', 'rate', 'g3')}${P('지급부업비', 'pay', 'g4 vs')}${P('부업비차액', 'diff', 'g4')}<th class="vs"></th></tr></thead>
   <tbody>${v.map(p => { const u = unit(p), ok = u.hasCost, d = x => ok ? won(x) : '<span class="muted">–</span>';
     const e = (f, html, c = '') => `<td class="ed ${c}" data-k="${esc(p.key)}" data-f="${f}" tabindex="-1">${html}</td>`, z = f => num(p[f]) ? won(p[f]) : '<span class="muted">–</span>';
-    return `<tr><td class="c">${img(p.img)}</td><td class="c">${esc(p.center || '–')}</td><td class="c"><b>${esc(p.code)}</b></td>${e('name', esc(p.name) + (ok ? '' : ' <span class="pill warn">원가 미입력</span>'), 'l name')}${e('cat', p.cat ? esc(p.cat) : '<span class="muted">–</span>', 'l cat')}${e('pkg', z('pkg'))}${e('comp', z('comp'))}<td>${d(u.sum)}</td><td>${d(u.fee)}</td>${e('work', z('work'))}<td>${d(u.cost)}</td>${e('supply', z('supply'))}${e('settle', '<b>' + won(u.settle) + '</b>')}<td class="${ok ? (u.profit >= 0 ? 'pos' : 'neg') : ''}">${d(u.profit)}</td><td>${ok && u.settle ? pct(u.profit / u.settle) : '<span class="muted">–</span>'}</td>${e('pay', z('pay'))}<td class="${ok && u.diff < 0 ? 'neg' : ''}">${d(u.diff)}</td><td><button class="btn sm" data-edit="${esc(p.key)}">상세</button></td></tr>`; }).join('')}</tbody></table>`
+    return `<tr><td class="c">${img(p.img)}</td><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td>${e('name', esc(p.name) + (ok ? '' : ' <span class="pill warn">원가 미입력</span>'), 'l name')}${e('cat', p.cat ? esc(p.cat) : '<span class="muted">–</span>', 'l cat')}${e('pkg', z('pkg'))}${e('comp', z('comp'))}<td>${d(u.sum)}</td><td>${d(u.fee)}</td>${e('work', z('work'))}<td>${d(u.cost)}</td>${e('supply', z('supply'))}${e('settle', '<b>' + won(u.settle) + '</b>')}<td class="${ok ? (u.profit >= 0 ? 'pos' : 'neg') : ''}">${d(u.profit)}</td><td>${ok && u.settle ? pct(u.profit / u.settle) : '<span class="muted">–</span>'}</td>${e('pay', z('pay'))}<td class="${ok && u.diff < 0 ? 'neg' : ''}">${d(u.diff)}</td><td><button class="btn sm" data-edit="${esc(p.key)}">상세</button></td></tr>`; }).join('')}</tbody></table>`
     : `<div class="empty"><strong>${all.length ? '조건에 맞는 상품이 없습니다' : esc(scopeLabel()) + '에 등록된 상품이 없습니다'}</strong>${all.length ? '' : '엑셀 양식에 맞춰 올리거나 개별 등록을 눌러주세요. 판매현황 엑셀을 올릴 때 자동 등록할 수도 있어요.'}</div>`;
   $('#pg2').innerHTML = pager(pages, ui.ppage, 'p2');
   vlines($('#ptbl table'));
 }
+// 센터 선택 아래 카테고리 표: 대분류 | 중분류 | 소분류. 누르면 그 카테고리 상품만 보임
+function renderCatBox(all) {
+  const el = $('#catBox'), cnt = {}, kids = {};
+  for (const p of all) { const parts = String(p.cat || '').split(' > ').filter(Boolean);
+    for (let i = 1; i <= parts.length; i++) { const k = parts.slice(0, i).join(' > '), par = parts.slice(0, i - 1).join(' > '); cnt[k] = (cnt[k] || 0) + 1; (kids[par] ||= new Set()).add(k); } }
+  if (!kids['']) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.classList.remove('hidden');
+  const cur = ui.pcat && ui.pcat !== '-' ? ui.pcat : '', parts = cur ? cur.split(' > ') : [], names = ['대분류', '중분류', '소분류', '세부분류', '세부분류'];
+  const lv = [''];  // 고른 단계까지 + 그 아래 한 단계를 차례로 보여줌
+  for (let i = 1; i <= parts.length; i++) lv.push(parts.slice(0, i).join(' > '));
+  const rows = lv.filter(par => kids[par]).map((par, d) => `<div class="tc">${names[d] || '세부분류'}</div><div class="tn">${[...kids[par]].sort((x, y) => x.localeCompare(y, 'ko')).map(k => `<button class="pick ${cur === k || cur.startsWith(k + ' > ') ? 'on' : ''}" data-cat="${esc(k)}">${esc(k.split(' > ').pop())}<small>${won(cnt[k])}</small></button>`).join('')}</div>`).join('');
+  el.innerHTML = `<div class="scope-top"><b>카테고리</b>${cur ? `<span class="pill info">${esc(cur)}</span><button class="btn sm" data-cat="">전체 보기</button>` : ''}<span class="hint">카테고리를 누르면 그 카테고리 상품만 보여요. 한 번 더 누르면 한 단계 위로 돌아가요.</span></div><div class="tree">${rows}</div>`;
+}
+$('#catBox').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; const k = b.dataset.cat; ui.pcat = k && k === ui.pcat ? k.split(' > ').slice(0, -1).join(' > ') : k; ui.recent = null; ui.ppage = 1; renderProducts(); };
+const codeBtn = c => `<button type="button" class="codecp" data-copy="${esc(c)}" title="눌러서 코드 복사">${esc(c)}</button>`;
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} ta.remove(); return ok; }
+}
+document.addEventListener('click', async e => { const b = e.target.closest('.codecp'); if (!b) return; e.stopPropagation(); e.preventDefault();
+  const ok = await copyText(b.dataset.copy); toast(ok ? `${b.dataset.copy} 복사했어요.` : '복사하지 못했어요. 코드를 길게 눌러 직접 복사해주세요.');
+  if (ok) { b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 900); } }, true);
 const fIds = { code: 'fCode', name: 'fName', cat: 'fCat', img: 'fImg', pkg: 'fPkg', comp: 'fComp', work: 'fWork', pay: 'fPay', supply: 'fSupply', settle: 'fSettle' };
 let editing = null;
 function activeCenters() { return D.centers.filter(c => c.status === 'active'); }
