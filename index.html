@@ -273,7 +273,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
   <div id="costNote" class="note hidden"></div>
   <p class="hint" id="rngT" style="margin:0 0 8px;font-weight:600"></p><div class="kpis" id="kpis"></div>
   <div class="card">
-    <div class="card-b bar by" id="byBar"><div class="seg" id="bySeg"><button data-by="all" class="on">전체</button><button data-by="code">코드별</button><button data-by="seller">셀러별</button></div>
+    <div class="card-b bar by" id="byBar"><div class="seg" id="bySeg"><button data-by="all" class="on">전체</button><button data-by="code">코드별</button></div>
       <span id="byPick" class="bar hidden"><input type="search" id="byCode" list="byCodes" placeholder="제품코드나 상품명으로 찾기" style="width:min(340px,100%)" aria-label="그래프로 볼 상품"><datalist id="byCodes"></datalist></span>
       <span class="hint" id="byInfo"></span></div>
     <div class="mtabs" id="mtabs"></div>
@@ -550,15 +550,14 @@ function renderSales() {
     cp = {}; for (const k of sel) { const a = cp[k] = zero(), q = all[k][ui.byCode] || 0; if (bp && q) addTo(a, bp, q); }
     cAny = !!bp && unit(bp).hasCost; byName = bp ? `${bp.code} ${bp.name} · ` : '';
     $('#byInfo').textContent = bp ? `이 기간 ${won(sold[ui.byCode] || 0)}개 판매` : '상품을 골라주세요';
-  } else $('#byInfo').textContent = ui.by === 'all' ? '모든 상품 합계' : '';
+  } else $('#byInfo').textContent = '모든 상품 합계';
 
   // 그래프 (탭별)
   const mk = ui.metric, [, mLabel, mUnit] = METRICS.find(x => x[0] === mk), costM = !['settle', 'qty'].includes(mk);
   const val = a => mk === 'qty' ? a.qty : a[mk];
   $('#chartT').textContent = `${byName}${ui.unit === 'month' ? '월별' : '연도별'} ${MDESC[mk]} · ${rng}`;
   $('#legend').innerHTML = `<span><i style="background:light-dark(#e4e7ee,#2b303b)"></i>${mLabel}</span><span><i style="background:var(--blue)"></i>선택한 기간</span>${mk === 'settle' ? '<span><i style="background:color-mix(in srgb,var(--blue),#000 40%)"></i>시스템수익</span>' : ''}<span><i style="background:none;border-top:2px dashed var(--blue);height:0;width:14px;vertical-align:3px"></i>평균</span>`;
-  if (ui.by === 'seller') { $('#chart').innerHTML = `<div class="empty"><strong>셀러별 판매 자료가 아직 없어요</strong>지금 올리는 판매현황 엑셀에는 셀러 칸이 없어서 셀러별로 나눌 수 없어요. 셀러별 자료를 올릴 수 있게 되면 여기에 보여요.</div>`; $('#legend').innerHTML = ''; }
-  else if (costM && !cAny) { $('#chart').innerHTML = `<div class="empty"><strong>원가가 입력된 상품이 없어 ${mLabel} 그래프를 그릴 수 없어요</strong>상품관리에서 포장재원가·구성품금액·작업비를 넣으면 바로 보입니다.</div>`; }
+  if (costM && !cAny) { $('#chart').innerHTML = `<div class="empty"><strong>원가가 입력된 상품이 없어 ${mLabel} 그래프를 그릴 수 없어요</strong>상품관리에서 포장재원가·구성품금액·작업비를 넣으면 바로 보입니다.</div>`; }
   else {
     const vals = sel.map(k => val(cp[k])), vmax = Math.max(1, ...vals.map(v => Math.abs(v))), raw = vmax / 4, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(x => x >= raw), top = step * Math.ceil(vmax / step);
     const ticks = []; for (let t = 0; t <= top + 1e-9; t += step) ticks.push(t);
