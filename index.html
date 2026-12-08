@@ -114,6 +114,7 @@ td.ed.saved{animation:saved 1.2s ease-out}
 tfoot td{font-weight:800;background:var(--soft);border-top:2px solid var(--ink);border-bottom:0}
 .pos{color:var(--green);font-weight:700}.neg{color:var(--red);font-weight:700}
 .muted{color:var(--sub)}
+.sheetopt{display:flex;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}.sheetopt:has(input:checked){border-color:var(--pri,#333)}
 .th{width:76px;height:76px;object-fit:cover;background:#fff;border:1px solid var(--line);display:block;cursor:zoom-in}.zoom{position:fixed;z-index:50;width:280px;height:280px;object-fit:contain;background:#fff;border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.18);pointer-events:none}
 .ph{width:76px;height:76px;background:var(--soft);border:1px dashed var(--line);display:grid;place-items:center;font-size:10px;color:var(--sub)}
 .pill{display:inline-block;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap}
@@ -184,6 +185,8 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
 .tree .tb{background:var(--soft);color:var(--ink);justify-content:center;font-weight:800}
 .tree .tc{background:var(--soft);justify-content:center;font-weight:700;border-left:1px solid var(--line)}
 .tree .tn{border-left:1px solid var(--line)}
+.codecp{border:1px dashed transparent;background:none;font:inherit;font-weight:800;color:inherit;padding:3px 6px;cursor:copy}.codecp:hover{border-color:var(--line);background:var(--soft)}.codecp.done{border-color:var(--blue);color:var(--blue)}
+.cats .tree{grid-template-columns:110px minmax(0,1fr)}.cats .tree .tc{border-left:0}.cats .pick small{color:var(--sub);font-weight:500;margin-left:2px}.cats .pick.on small{color:inherit;opacity:.8}.cats .scope-top .btn{margin-left:4px}
 .pick{border:1px solid transparent;background:none;padding:6px 10px;cursor:pointer;color:inherit;font:inherit;min-height:32px}
 .pick:hover{border-color:var(--line);background:var(--panel)}
 .pick.on{background:var(--blue);color:#fff;border-color:var(--blue)}
@@ -295,6 +298,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
 
 <!-- 상품관리 -->
 <section id="v-products" class="hidden">
+  <div class="scope cats hidden" id="catBox"></div>
   <div class="card">
     <div class="card-h"><h2>상품관리</h2>
       <button class="btn" id="tplBtn">엑셀 양식</button>
@@ -380,6 +384,12 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
   <div style="padding:18px 20px;line-height:1.6" id="askB"></div>
   <div class="dlg-f"><button class="btn" value="no">취소</button><button class="btn pri" value="yes" id="askY">확인</button></div>
 </form></dialog>
+<dialog id="pickS" style="width:min(460px,calc(100vw - 24px))"><form method="dialog">
+  <div class="dlg-h"><h3>어느 시트를 넣을까요?</h3></div>
+  <div style="padding:14px 20px 4px;line-height:1.6">이 파일에는 상품이 있는 시트가 여러 개예요. 지금 센터에 넣을 시트만 골라주세요.</div>
+  <div style="padding:6px 20px 16px;display:grid;gap:8px" id="pickB"></div>
+  <div class="dlg-f"><button class="btn" value="no">취소</button><button class="btn pri" value="yes">넣기</button></div>
+</form></dialog>
 <div class="toast" id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -400,6 +410,9 @@ const ADM = () => ME.admin && !ui.viewAs;        // id -> 센터
 let ui = { unit: 'month', from: '', to: '', focus: '', q: '', page: 1, pq: '', pf: 'all', ppage: 1, sort: { k: 'settle', d: -1 }, psort: { k: 'code', d: 1 }, metric: 'settle', viewAs: 0, scope: { t: 'center', v: localStorage.getItem('cs.center') || '' }, year: '', recent: null };
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3200); }
+function pickSheets(tables) { return new Promise(r => { const d = $('#pickS');
+  $('#pickB').innerHTML = tables.map((t, i) => `<label class="sheetopt"><input type="checkbox" value="${i}" ${i ? '' : 'checked'}> <b>${esc(String(t.rows.sheet).trim())}</b> <span class="muted">상품 ${won(t.n)}개</span></label>`).join('');
+  d.returnValue = ''; d.onclose = () => { const sel = [...d.querySelectorAll('#pickB input:checked')].map(x => tables[+x.value]); r(d.returnValue === 'yes' && sel.length ? sel : null); }; d.showModal(); }); }
 function ask(title, body, yes = '확인') { return new Promise(r => { const d = $('#ask'); $('#askT').textContent = title; $('#askB').textContent = body; $('#askY').textContent = yes; d.returnValue = ''; d.onclose = () => r(d.returnValue === 'yes'); d.showModal(); }); }
 async function api(path, method = 'GET', body) {
   const r = await fetch('/api/' + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
@@ -596,7 +609,7 @@ function renderSales() {
   sortBy(list, st, (r, k) => k === 'code' || k === 'name' || k === 'center' ? r.p[k] : k === 'unit' ? num(r.p.settle) : k === 'qty' || k === 'settle' ? r.a[k] : !r.ok ? null : k === 'rate' ? (r.a.settle ? r.a.profit / r.a.settle : null) : r.a[k]);
   const per_ = 50, pages = Math.max(1, Math.ceil(list.length / per_)); ui.page = Math.min(ui.page, pages);
   const view = list.slice((ui.page - 1) * per_, ui.page * per_);
-  $('#tbl').innerHTML = list.length ? `<table><thead>${grp(4, 2)}<tr>${S2('센터명', 'center')}${S2('제품코드', 'code')}<th>사진</th>${S2('상품명', 'name')}${S2('판매수량', 'qty', 'vs')}${S2('단가(정산)', 'unit')}${head2}</tr></thead><tbody>${view.map(({ p, a, ok }) => `<tr class="click" data-c="${esc(p.key)}"><td class="c">${esc(p.center || '–')}</td><td class="c"><b>${esc(p.code)}</b></td><td class="c">${img(p.img)}</td><td class="l name">${esc(p.name)}${ok ? '' : ' <span class="pill warn">원가 미입력</span>'}</td><td>${won(a.qty)}</td><td>${won(num(p.settle))}</td>${money(ok ? a : Object.assign(a, { cSettle: a.settle }), ok)}</tr>`).join('')}</tbody><tfoot><tr><td class="l" colspan="4">합계 (${list.length}개 상품)</td><td>${won(list.reduce((s, r) => s + r.a.qty, 0))}</td><td></td>${money(ftot, ftot.cQty > 0)}</tr></tfoot></table>` : '<div class="empty"><strong>검색 결과가 없습니다</strong></div>';
+  $('#tbl').innerHTML = list.length ? `<table><thead>${grp(4, 2)}<tr>${S2('센터명', 'center')}${S2('제품코드', 'code')}<th>사진</th>${S2('상품명', 'name')}${S2('판매수량', 'qty', 'vs')}${S2('단가(정산)', 'unit')}${head2}</tr></thead><tbody>${view.map(({ p, a, ok }) => `<tr class="click" data-c="${esc(p.key)}"><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td><td class="c">${img(p.img)}</td><td class="l name">${esc(p.name)}${ok ? '' : ' <span class="pill warn">원가 미입력</span>'}</td><td>${won(a.qty)}</td><td>${won(num(p.settle))}</td>${money(ok ? a : Object.assign(a, { cSettle: a.settle }), ok)}</tr>`).join('')}</tbody><tfoot><tr><td class="l" colspan="4">합계 (${list.length}개 상품)</td><td>${won(list.reduce((s, r) => s + r.a.qty, 0))}</td><td></td>${money(ftot, ftot.cQty > 0)}</tr></tfoot></table>` : '<div class="empty"><strong>검색 결과가 없습니다</strong></div>';
   $('#pg1').innerHTML = pager(pages, ui.page, 'p1');
   vlines($('#tbl table'));
 }
@@ -626,6 +639,7 @@ function renderProducts() {
   $('#catList').innerHTML = [...new Set(D.products.map(p => p.cat).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">`).join('');
   $('#pCat').innerHTML = catOptions(Object.values(S.products), ui.pcat || '', '모든 카테고리', true);
   if (ui.pcat) list = list.filter(p => inCat(p, ui.pcat));
+  renderCatBox(Object.values(S.products));
   if (q) list = list.filter(p => (p.code + ' ' + p.name + ' ' + p.center + ' ' + (p.cat || '')).toLowerCase().includes(q));
   const ps = ui.psort, P = (l, k, c) => sth(l, k, ps, c);
   sortBy(list, ps, (p, k) => { if (k === 'code' || k === 'name' || k === 'center' || k === 'cat') return p[k] || ''; const u = unit(p); if (k === 'supply' || k === 'settle') return u[k]; if (!u.hasCost) return null; return k === 'rate' ? (u.settle ? u.profit / u.settle : null) : u[k]; });
@@ -637,11 +651,34 @@ function renderProducts() {
   <tr><th>사진</th>${P('센터명', 'center')}${P('제품코드', 'code')}${P('상품명', 'name')}${P('카테고리', 'cat')}${P('포장재원가', 'pkg', 'g1 vs')}${P('구성품금액', 'comp', 'g1')}${P('구성품금액합계', 'sum', 'g1')}${P('카톤비', 'fee', 'g1')}${P('시스템작업비', 'work', 'g1')}${P('시스템원가', 'cost', 'g1')}${P('센터공급가', 'supply', 'g2 vs')}${P('센터정산액', 'settle', 'g2')}${P('시스템수익', 'profit', 'g3 vs')}${P('수익율', 'rate', 'g3')}${P('지급부업비', 'pay', 'g4 vs')}${P('부업비차액', 'diff', 'g4')}<th class="vs"></th></tr></thead>
   <tbody>${v.map(p => { const u = unit(p), ok = u.hasCost, d = x => ok ? won(x) : '<span class="muted">–</span>';
     const e = (f, html, c = '') => `<td class="ed ${c}" data-k="${esc(p.key)}" data-f="${f}" tabindex="-1">${html}</td>`, z = f => num(p[f]) ? won(p[f]) : '<span class="muted">–</span>';
-    return `<tr><td class="c">${img(p.img)}</td><td class="c">${esc(p.center || '–')}</td><td class="c"><b>${esc(p.code)}</b></td>${e('name', esc(p.name) + (ok ? '' : ' <span class="pill warn">원가 미입력</span>'), 'l name')}${e('cat', p.cat ? esc(p.cat) : '<span class="muted">–</span>', 'l cat')}${e('pkg', z('pkg'))}${e('comp', z('comp'))}<td>${d(u.sum)}</td><td>${d(u.fee)}</td>${e('work', z('work'))}<td>${d(u.cost)}</td>${e('supply', z('supply'))}${e('settle', '<b>' + won(u.settle) + '</b>')}<td class="${ok ? (u.profit >= 0 ? 'pos' : 'neg') : ''}">${d(u.profit)}</td><td>${ok && u.settle ? pct(u.profit / u.settle) : '<span class="muted">–</span>'}</td>${e('pay', z('pay'))}<td class="${ok && u.diff < 0 ? 'neg' : ''}">${d(u.diff)}</td><td><button class="btn sm" data-edit="${esc(p.key)}">상세</button></td></tr>`; }).join('')}</tbody></table>`
+    return `<tr><td class="c">${img(p.img)}</td><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td>${e('name', esc(p.name) + (ok ? '' : ' <span class="pill warn">원가 미입력</span>'), 'l name')}${e('cat', p.cat ? esc(p.cat) : '<span class="muted">–</span>', 'l cat')}${e('pkg', z('pkg'))}${e('comp', z('comp'))}<td>${d(u.sum)}</td><td>${d(u.fee)}</td>${e('work', z('work'))}<td>${d(u.cost)}</td>${e('supply', z('supply'))}${e('settle', '<b>' + won(u.settle) + '</b>')}<td class="${ok ? (u.profit >= 0 ? 'pos' : 'neg') : ''}">${d(u.profit)}</td><td>${ok && u.settle ? pct(u.profit / u.settle) : '<span class="muted">–</span>'}</td>${e('pay', z('pay'))}<td class="${ok && u.diff < 0 ? 'neg' : ''}">${d(u.diff)}</td><td><button class="btn sm" data-edit="${esc(p.key)}">상세</button></td></tr>`; }).join('')}</tbody></table>`
     : `<div class="empty"><strong>${all.length ? '조건에 맞는 상품이 없습니다' : esc(scopeLabel()) + '에 등록된 상품이 없습니다'}</strong>${all.length ? '' : '엑셀 양식에 맞춰 올리거나 개별 등록을 눌러주세요. 판매현황 엑셀을 올릴 때 자동 등록할 수도 있어요.'}</div>`;
   $('#pg2').innerHTML = pager(pages, ui.ppage, 'p2');
   vlines($('#ptbl table'));
 }
+// 센터 선택 아래 카테고리 표: 대분류 | 중분류 | 소분류. 누르면 그 카테고리 상품만 보임
+function renderCatBox(all) {
+  const el = $('#catBox'), cnt = {}, kids = {};
+  for (const p of all) { const parts = String(p.cat || '').split(' > ').filter(Boolean);
+    for (let i = 1; i <= parts.length; i++) { const k = parts.slice(0, i).join(' > '), par = parts.slice(0, i - 1).join(' > '); cnt[k] = (cnt[k] || 0) + 1; (kids[par] ||= new Set()).add(k); } }
+  if (!kids['']) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.classList.remove('hidden');
+  const cur = ui.pcat && ui.pcat !== '-' ? ui.pcat : '', parts = cur ? cur.split(' > ') : [], names = ['대분류', '중분류', '소분류', '세부분류', '세부분류'];
+  const lv = [''];  // 고른 단계까지 + 그 아래 한 단계를 차례로 보여줌
+  for (let i = 1; i <= parts.length; i++) lv.push(parts.slice(0, i).join(' > '));
+  const rows = lv.filter(par => kids[par]).map((par, d) => `<div class="tc">${names[d] || '세부분류'}</div><div class="tn">${[...kids[par]].sort((x, y) => x.localeCompare(y, 'ko')).map(k => `<button class="pick ${cur === k || cur.startsWith(k + ' > ') ? 'on' : ''}" data-cat="${esc(k)}">${esc(k.split(' > ').pop())}<small>${won(cnt[k])}</small></button>`).join('')}</div>`).join('');
+  el.innerHTML = `<div class="scope-top"><b>카테고리</b>${cur ? `<span class="pill info">${esc(cur)}</span><button class="btn sm" data-cat="">전체 보기</button>` : ''}<span class="hint">카테고리를 누르면 그 카테고리 상품만 보여요. 한 번 더 누르면 한 단계 위로 돌아가요.</span></div><div class="tree">${rows}</div>`;
+}
+$('#catBox').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; const k = b.dataset.cat; ui.pcat = k && k === ui.pcat ? k.split(' > ').slice(0, -1).join(' > ') : k; ui.recent = null; ui.ppage = 1; renderProducts(); };
+const codeBtn = c => `<button type="button" class="codecp" data-copy="${esc(c)}" title="눌러서 코드 복사">${esc(c)}</button>`;
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} ta.remove(); return ok; }
+}
+document.addEventListener('click', async e => { const b = e.target.closest('.codecp'); if (!b) return; e.stopPropagation(); e.preventDefault();
+  const ok = await copyText(b.dataset.copy); toast(ok ? `${b.dataset.copy} 복사했어요.` : '복사하지 못했어요. 코드를 길게 눌러 직접 복사해주세요.');
+  if (ok) { b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 900); } }, true);
 const fIds = { code: 'fCode', name: 'fName', cat: 'fCat', img: 'fImg', pkg: 'fPkg', comp: 'fComp', work: 'fWork', pay: 'fPay', supply: 'fSupply', settle: 'fSettle' };
 let editing = null;
 function activeCenters() { return D.centers.filter(c => c.status === 'active'); }
@@ -736,7 +773,35 @@ $('#iFile').onchange = async e => {
 };
 
 /* 상품 엑셀 등록 */
-const PCOLS = [['center', /^센터명$/], ['cat', /^(카테고리|분류|상품분류)$/], ['code', /^(제품코드|재품코드|상품코드|위플코드|코드)$/], ['name', /^상품명$/], ['pkg', /^포장재원가$/], ['comp', /^구성품금액$/], ['work', /^시스템작업비$/], ['supply', /^(센터공급가|.+센터공급가)$/], ['settle', /^센터정산액$/], ['pay', /^(지급부업비|지급작업비)$/], ['img', /^(이미지주소|이미지|사진)$/]];
+// 코드가 가로(한 줄)에, 항목 이름(포장재비·구성품비·시스템부업비·센터정산액…)이 세로에 있는 표를 보통 표로 바꿈
+function untranspose(rows) {
+  const isLabel = v => PCOLS.some(([k, re]) => k !== 'code' && k !== 'center' && re.test(norm(v)));
+  for (let c = 0; c < Math.min(10, Math.max(0, ...rows.slice(0, 40).map(r => r.length))); c++) {
+    const lr = []; for (let i = 0; i < Math.min(rows.length, 40); i++) if (isLabel(rows[i]?.[c])) lr.push(i);
+    if (lr.length < 2) continue;
+    const hr = lr[0] - 1, head = rows[hr] || [], cols = []; for (let j = c + 1; j < head.length; j++) if (String(head[j] ?? '').trim()) cols.push(j);
+    if (!cols.length) continue;
+    return [['제품코드', ...lr.map(i => norm(rows[i][c]))], ...cols.map(j => [String(head[j]).trim(), ...lr.map(i => rows[i][j])])];
+  }
+  return null;
+}
+// 센터 점검표(가로형): 맨 왼쪽 열에 위플코드·위플 상품명·포장지 단가·과자 단가·시스템부업비·센터 정산액 줄이 있고, 상품마다 두 칸씩 차지하는 표
+// 시트3 기준: 포장재비=포장지 단가, 구성품비=과자 단가(오른쪽 칸), 시스템부업비(오른쪽 칸), 센터정산액
+function checkTable(rows) {
+  const lc = [0, 1, 2, 3, 4, 5].find(c => rows.slice(0, 80).some(r => /^(위플코드|제품코드|상품코드)$/.test(norm(r[c])))); if (lc == null) return null;
+  const L = {}; rows.slice(0, 80).forEach((r, i) => { const k = norm(r[lc]); if (k && !(k in L)) L[k] = i; });
+  const ci = L['위플코드'] ?? L['제품코드'] ?? L['상품코드']; if (L['센터정산액'] == null) return null;
+  const head = rows[ci], has = v => v !== '' && v != null && String(v).trim() !== '';
+  const F = [['상품명', ['위플상품명', '상품명'], 0], ['포장재비', ['포장지단가', '포장재비'], 0], ['구성품비', ['과자단가', '구성품비'], 1], ['시스템부업비', ['시스템부업비'], 1], ['센터정산액', ['센터정산액'], 0]]
+    .map(([h, labs, pair]) => [h, labs.map(l => L[l]).find(i => i != null), pair]).filter(x => x[1] != null);
+  const out = [['제품코드', ...F.map(x => x[0])]];
+  for (let j = lc + 1; j < head.length; j++) {
+    const code = String(head[j] ?? '').trim(); if (!code) continue;
+    out.push([code, ...F.map(([, i, pair]) => { const r = rows[i] || []; return pair && !has(head[j + 1]) && has(r[j + 1]) ? r[j + 1] : r[j]; })]);
+  }
+  return out.length > 1 ? out : null;
+}
+const PCOLS = [['center', /^센터명$/], ['cat', /^(카테고리|분류|상품분류)$/], ['code', /^(제품코드|재품코드|상품코드|위플코드|코드)$/], ['name', /^상품명$/], ['pkg', /^(포장재원가|포장재비)$/], ['comp', /^(구성품금액|구성품비)$/], ['work', /^(시스템작업비|시스템부업비)$/], ['supply', /^(센터공급가|.+센터공급가)$/], ['settle', /^센터정산액$/], ['pay', /^(지급부업비|지급작업비)$/], ['img', /^(이미지주소|이미지|사진)$/]];
 $('#tplBtn').onclick = () => { try { const ws = XLSX.utils.aoa_to_sheet([['센터명', '제품코드', '상품명', '포장재원가', '구성품금액', '시스템작업비', '센터공급가', '센터정산액', '지급부업비', '이미지주소'], [scopeCenter() ? scopeLabel() : '과자답례 - 나무1', 'FA01', '예시 상품', 100, 400, 100, 1050, 950, 80, '']]); ws['!cols'] = Array(10).fill({ wch: 14 }); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '상품등록'); XLSX.writeFile(wb, '상품등록_양식.xlsx'); } catch (e) { toast('다운로드하지 못했습니다. 열 이름: 센터명, 제품코드, 상품명, 포장재원가, 구성품금액, 시스템작업비, 센터공급가, 센터정산액, 지급부업비, 이미지주소'); } };
 $('#pUpBtn').onclick = () => $('#pFile').click();
 $('#catBtn').onclick = () => $('#cFile').click();
@@ -762,8 +827,16 @@ $('#pFile').onchange = async e => {
   try {
     const ck = v => norm(v).replace(/[-_·.]/g, ''), byName = Object.fromEntries(D.centers.filter(c => c.status === 'active').map(c => [ck(c.name), c.id]));
     const groups = {}; let nohead = true, onlyEx = 0, noCenter = 0, toAll = null; const diag = [];
-    for (const rows of grid(await readFile(f))) {
-      const H = findHeader(rows, [PCOLS.find(c => c[0] === 'code')[1]]); if (!H) continue;
+    const codeRe = PCOLS.find(c => c[0] === 'code')[1], tables = [];
+    for (let rows of grid(await readFile(f))) {
+      const sw = t => { t.sheet = rows.sheet; rows = t; };
+      let t = checkTable(rows), H = null; if (t) sw(t); else { H = findHeader(rows, [codeRe]); if (!H && (t = untranspose(rows))) sw(t); }
+      H = H || findHeader(rows, [codeRe]); if (!H) continue;
+      const ci = H.idx[0], n = rows.slice(H.i + 1).filter(r => String(r[ci] ?? '').trim()).length; if (n) tables.push({ rows, H, n });
+    }
+    // 시트가 여러 개면 어느 시트를 넣을지 고르기
+    const pick = tables.length > 1 ? await pickSheets(tables) : tables; if (!pick) return;
+    for (const { rows, H } of pick) {
       nohead = false; diag.push(`'${rows.sheet}' 시트 ${H.i + 1}행 머리글, 아래 ${rows.length - H.i - 1}행`);
       const map = PCOLS.map(([k, re]) => [k, H.h.findIndex(x => re.test(x))]).filter(x => x[1] >= 0 && x[0] !== 'cat'), cc = catCols(rows[H.i]);
       for (const r of rows.slice(H.i + 1)) {
