@@ -63,6 +63,11 @@ async function migrate(env) {
   // 카톤비(택배포장박스)·배송작업비 열
   if (!cols.includes('box')) await db.prepare('ALTER TABLE products ADD COLUMN box REAL NOT NULL DEFAULT 0').run();
   if (!cols.includes('ship')) await db.prepare('ALTER TABLE products ADD COLUMN ship REAL NOT NULL DEFAULT 0').run();
+  // 한 번만: 실부업비를 시스템부업비의 80%로 채우기 (요청에 따른 임시 값)
+  if (!await db.prepare("SELECT 1 FROM settings WHERE key = 'pay_fill_80'").first()) {
+    await db.batch([db.prepare('UPDATE products SET pay = work * 0.8 WHERE work > 0'),
+      db.prepare("INSERT INTO settings (key, value) VALUES ('pay_fill_80', '1') ON CONFLICT(key) DO UPDATE SET value = '1'")]);
+  }
   migrated = true;
 }
 async function whoami(env, req) {
