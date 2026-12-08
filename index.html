@@ -92,15 +92,29 @@ td .bar{flex-wrap:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--sub)}
 .legend span{white-space:nowrap}.legend i{display:inline-block;width:11px;height:11px;margin-right:5px;vertical-align:-1px}
 .tw{overflow-x:auto}
-#tbl,#ptbl{overflow:auto;max-height:calc(100vh - 150px);overscroll-behavior-x:contain}#tbl thead th,#ptbl thead th{position:sticky;z-index:2}#tbl thead tr:first-child th,#ptbl thead tr:first-child th{top:0}#tbl thead tr+tr th,#ptbl thead tr+tr th{top:27px}#tbl thead th:not([class*=g]),#ptbl thead th:not([class*=g]){background:var(--panel)}th.fold{cursor:pointer;user-select:none;white-space:nowrap}th.fold:hover{filter:brightness(.95)}
+#tbl,#ptbl{overflow:auto;max-height:calc(100vh - 140px);overscroll-behavior-x:contain}#tbl thead th,#ptbl thead th{position:sticky;z-index:2}#tbl thead tr:first-child th,#ptbl thead tr:first-child th{top:0}#tbl thead tr+tr th,#ptbl thead tr+tr th{top:var(--h1,30px)}#tbl thead th:not([class*=g]),#ptbl thead th:not([class*=g]){background:var(--panel)}th.fold{cursor:pointer;user-select:none;white-space:nowrap}th.fold:hover{filter:brightness(.95)}
+.rail{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}.rail.hidden{display:none}
+.rail .rb{flex:none;width:30px;height:30px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:17px;line-height:1;cursor:pointer;display:grid;place-items:center}.rail .rb:hover:not(:disabled){background:var(--soft)}.rail .rb:disabled{opacity:.35;cursor:default}
+.rail .track{position:relative;flex:1;height:30px;background:var(--soft);cursor:pointer;overflow:hidden;touch-action:none}
+.rail .seg{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;border-left:1px solid var(--panel)}
+.rail .seg.g0{color:var(--sub)}.rail .seg.g1{background:var(--k1s);color:var(--k1)}.rail .seg.g5{background:var(--k5s);color:var(--k5)}.rail .seg.g2{background:var(--k2s);color:var(--k2)}.rail .seg.g6{background:var(--k6s);color:var(--k6)}
+.rail .thumb{position:absolute;top:0;bottom:0;border:2px solid var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent);cursor:grab;min-width:24px}.rail .thumb:active,.rail.drag .thumb{cursor:grabbing;background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.rail .rh{flex:none;font-size:12px;color:var(--sub);white-space:nowrap}
+@media(max-width:760px){.rail .rh{display:none}}
+#tbl::-webkit-scrollbar,#ptbl::-webkit-scrollbar{height:10px;width:10px}#tbl::-webkit-scrollbar-thumb,#ptbl::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--sub) 45%,transparent);border:2px solid var(--panel)}
 table{border-collapse:collapse;width:100%;font-size:13.5px}
 th{background:var(--soft);color:var(--sub);font-weight:700;font-size:12.5px;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:center;vertical-align:middle}
 td.l{text-align:left}td.c{text-align:center}.th,.ph{margin:auto}th.l{text-align:center}
 th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--ink)}th.sort i{font-style:normal;font-size:10px;margin-left:3px;color:var(--line)}th.sort.on{color:var(--blue)}th.sort.on i{color:var(--blue)}
 .vs{border-left:1px solid light-dark(#e3e6ec,#2f3541)!important}
 th.grp{text-align:center;font-size:11.5px;padding:5px;border-bottom:1px solid var(--line)}
-th.g1{background:var(--soft)}th.g2{background:var(--blue-soft);color:var(--blue)}th.g3{background:var(--green-soft);color:var(--green)}th.g4{background:var(--soft);color:var(--ink)}th.g6{background:light-dark(#fff4e5,#3a2c17);color:light-dark(#a35a00,#f0b968)}td.c6{background:light-dark(#fffaf2,#2a2219)}
-th.g5{background:light-dark(#f3effa,#2a2438);color:light-dark(#5b3fa0,#b9a4f0)}
+:root{--k1:light-dark(#0f766e,#5fd4c4);--k1s:light-dark(#eef8f6,#16302d);--k5:light-dark(#6b4fbb,#b9a4f0);--k5s:light-dark(#f4f1fb,#262138);--k2:light-dark(#2453c7,#8fb0ff);--k2s:light-dark(#eef3fd,#1b2540);--k6:light-dark(#a8520a,#f0b968);--k6s:light-dark(#fdf5ea,#2e2418)}
+th.grp.g1,th.grp.g5,th.grp.g2,th.grp.g6{font-size:12px;font-weight:800;letter-spacing:-.01em;padding:6px 8px}
+th.g1{background:var(--k1s);color:var(--k1)}th.grp.g1{box-shadow:inset 0 -2px 0 var(--k1)}
+th.g5{background:var(--k5s);color:var(--k5)}th.grp.g5{box-shadow:inset 0 -2px 0 var(--k5)}
+th.g2{background:var(--k2s);color:var(--k2)}th.grp.g2{box-shadow:inset 0 -2px 0 var(--k2)}
+th.g6{background:var(--k6s);color:var(--k6)}th.grp.g6{box-shadow:inset 0 -2px 0 var(--k6)}td.c6{background:light-dark(#fffaf3,#2a2219)}
+th.g3{background:var(--green-soft);color:var(--green)}th.g4{background:var(--soft);color:var(--ink)}
 td.sumc{background:light-dark(#f4f6fa,#1f232c);font-weight:700}th.sumc{background:light-dark(#eceff5,#262b35)}td.tot{background:light-dark(#e9eef9,#222a3b);color:var(--ink)}th.tot{background:light-dark(#dfe6f6,#28324a)}
 td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;font-variant-numeric:tabular-nums;white-space:nowrap}
 td.name{white-space:normal;min-width:220px;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
@@ -532,13 +546,42 @@ function vlines(t) { if (!t) return; const hr = t.tHead.rows[t.tHead.rows.length
 // 묶음 열 접기: 묶음 제목(매입·작업비·센터·센터 실정산)을 누르면 마지막 열(합계)만 남기고 접힘. 다시 누르면 펼침
 const FOLD = new Set(JSON.parse(localStorage.getItem('cs.fold') || '[]'));
 function fold(t, tag) {
-  if (!t || t.tHead.rows.length < 2) return; const g = t.tHead.rows[0], hide = new Set(); let c = 0;
+  if (!t || t.tHead.rows.length < 2) return; requestAnimationFrame(() => t.style.setProperty('--h1', t.tHead.rows[0].offsetHeight + 'px')); const g = t.tHead.rows[0], hide = new Set(); let c = 0;
   for (const th of g.cells) { const name = th.dataset.g || th.textContent.trim(), n = +(th.dataset.n || th.colSpan);
     if (name && n > 1) { const key = tag + ':' + name, on = FOLD.has(key); th.dataset.g = name; th.dataset.n = n; th.dataset.fold = key; th.classList.add('fold');
       th.title = on ? '눌러서 펼치기' : '눌러서 접기 (합계 열만 남김)'; th.innerHTML = `${on ? '▸' : '▾'} ${esc(name)}`;
       if (on) { for (let i = c; i < c + n - 1; i++) hide.add(i); th.colSpan = 1; } }
     c += n; }
   for (const tr of [...t.tHead.rows].slice(1).concat([...t.querySelectorAll('tbody tr, tfoot tr')])) { let i = 0; for (const td of tr.cells) { if (td.colSpan === 1 && hide.has(i)) td.style.display = 'none'; i += td.colSpan; } }
+}
+// 표 위쪽 가로 이동 막대: 묶음(매입·작업비·센터·센터 실정산) 지도 + 지금 보이는 범위. 끌기·클릭·◀▶·휠로 이동
+function rail(box) {
+  if (!box) return; let r = box.previousElementSibling;
+  if (!r || !r.classList.contains('rail')) { r = document.createElement('div'); r.className = 'rail'; r.innerHTML = '<button class="rb" data-d="-1" aria-label="왼쪽으로">‹</button><div class="track"></div><button class="rb" data-d="1" aria-label="오른쪽으로">›</button><span class="rh">끌거나 눌러서 이동</span>'; box.before(r);
+    const tr = r.querySelector('.track'), step = () => box.clientWidth * .8;
+    r.querySelectorAll('.rb').forEach(b => b.onclick = () => box.scrollBy({ left: b.dataset.d * step(), behavior: 'smooth' }));
+    tr.addEventListener('pointerdown', e => { const W = tr.clientWidth, k = box.scrollWidth / W, th = r.querySelector('.thumb'), onT = e.target === th;
+      if (!onT) { const x = e.clientX - tr.getBoundingClientRect().left; box.scrollLeft = x * k - box.clientWidth / 2; }
+      const x0 = e.clientX, s0 = box.scrollLeft; tr.setPointerCapture(e.pointerId); r.classList.add('drag');
+      const mv = ev => { box.scrollLeft = s0 + (ev.clientX - x0) * k; }, up = () => { r.classList.remove('drag'); tr.removeEventListener('pointermove', mv); tr.removeEventListener('pointerup', up); tr.removeEventListener('pointercancel', up); };
+      tr.addEventListener('pointermove', mv); tr.addEventListener('pointerup', up); tr.addEventListener('pointercancel', up); e.preventDefault(); });
+    r.addEventListener('wheel', e => { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (!d) return; box.scrollLeft += d; e.preventDefault(); }, { passive: false });
+    box.addEventListener('scroll', () => sync(box, r), { passive: true });
+    new ResizeObserver(() => draw(box, r)).observe(box); new MutationObserver(() => draw(box, r)).observe(box, { childList: true }); }
+  draw(box, r);
+}
+function draw(box, r) {
+  const t = box.querySelector('table'), tr = r.querySelector('.track');
+  if (!t || box.scrollWidth <= box.clientWidth + 2) { r.classList.add('hidden'); return; } r.classList.remove('hidden');
+  const W = box.scrollWidth, segs = t.tHead.rows.length > 1 ? [...t.tHead.rows[0].cells].filter(th => /\bg\d\b/.test(th.className)) : [];
+  const f = segs[0] ? segs[0].offsetLeft : 0;
+  tr.innerHTML = (f ? `<span class="seg g0" style="left:0;width:${f / W * 100}%">상품</span>` : '') + segs.map(th => `<span class="seg ${th.className.match(/\bg\d\b/)[0]}" style="left:${th.offsetLeft / W * 100}%;width:${th.offsetWidth / W * 100}%">${esc(th.dataset.g || th.textContent.trim())}</span>`).join('') + '<i class="thumb"></i>';
+  sync(box, r);
+}
+function sync(box, r) {
+  const th = r.querySelector('.thumb'); if (!th) return; const W = box.scrollWidth, m = W - box.clientWidth;
+  th.style.left = box.scrollLeft / W * 100 + '%'; th.style.width = box.clientWidth / W * 100 + '%';
+  const [a, b] = r.querySelectorAll('.rb'); a.disabled = box.scrollLeft <= 1; b.disabled = box.scrollLeft >= m - 1;
 }
 document.addEventListener('click', e => { const th = e.target.closest('th[data-fold]'); if (!th) return; const k = th.dataset.fold; FOLD.has(k) ? FOLD.delete(k) : FOLD.add(k); localStorage.setItem('cs.fold', JSON.stringify([...FOLD])); th.closest('#ptbl') ? renderProducts() : renderSales(); });
 
@@ -647,7 +690,7 @@ function renderSales() {
   const view = list.slice((ui.page - 1) * per_, ui.page * per_);
   $('#tbl').innerHTML = list.length ? `<table><thead>${grp(4, 2)}<tr>${S2('센터명', 'center')}${S2('제품코드', 'code')}<th>사진</th>${S2('상품명', 'name')}${S2('판매수량', 'qty', 'vs')}${S2('단가(정산)', 'unit')}${head2}</tr></thead><tbody>${view.map(({ p, a, ok }) => `<tr class="click" data-c="${esc(p.key)}"><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td><td class="c">${img(p.img)}</td><td class="l name">${esc(p.name)}${ok ? '' : ' <span class="pill warn">원가 미입력</span>'}</td><td>${won(a.qty)}</td><td>${won(num(p.settle))}</td>${money(ok ? a : Object.assign(a, { cSettle: a.settle }), ok)}</tr>`).join('')}</tbody><tfoot><tr><td class="l" colspan="4">합계 (${list.length}개 상품)</td><td>${won(list.reduce((s, r) => s + r.a.qty, 0))}</td><td></td>${money(ftot, ftot.cQty > 0, false)}</tr></tfoot></table>` : '<div class="empty"><strong>검색 결과가 없습니다</strong></div>';
   $('#pg1').innerHTML = pager(pages, ui.page, 'p1');
-  vlines($('#tbl table')); fold($('#tbl table'), 's');
+  vlines($('#tbl table')); fold($('#tbl table'), 's'); rail($('#tbl'));
 }
 function img(u) { return u ? `<img class="th" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="ph">없음</div>'; }
 function pager(pages, cur, id) {
@@ -693,7 +736,7 @@ function renderProducts() {
     : `<div class="empty"><strong>${all.length ? '조건에 맞는 상품이 없습니다' : esc(scopeLabel()) + '에 등록된 상품이 없습니다'}</strong>${all.length ? '' : '엑셀 양식에 맞춰 올리거나 개별 등록을 눌러주세요. 판매현황 엑셀을 올릴 때 자동 등록할 수도 있어요.'}</div>`;
   $('#pg2').innerHTML = pager(pages, ui.ppage, 'p2');
   selBar();
-  vlines($('#ptbl table')); fold($('#ptbl table'), 'p');
+  vlines($('#ptbl table')); fold($('#ptbl table'), 'p'); rail($('#ptbl'));
 }
 // 센터 선택 아래 카테고리 표: 대분류 | 중분류 | 소분류. 누르면 그 카테고리 상품만 보임
 function renderCatBox(all, el = $('#catBox'), sel = ui.pcat) {
