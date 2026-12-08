@@ -868,11 +868,14 @@ function untranspose(rows) {
 // 시트3 기준: 포장재비=포장지 단가, 구성품비=과자 단가(오른쪽 칸), 시스템부업비(오른쪽 칸), 센터정산액
 function checkTable(rows) {
   const lc = [0, 1, 2, 3, 4, 5].find(c => rows.slice(0, 80).some(r => /^(위플코드|제품코드|상품코드)$/.test(hnorm(r[c])))); if (lc == null) return null;
-  const L = {}; rows.slice(0, 80).forEach((r, i) => { const k = hnorm(r[lc]); if (k && !(k in L)) L[k] = i; });
+  // 같은 이름 줄이 둘이면(예: '부자재 단가' 제목줄 + 상세줄) 범위칸(5%~10% 같은)이 있는 상세줄, 그다음 값 있는 줄을 씀
+  const sc = i => { const r = rows[i] || [], f = v => v !== '' && v != null && String(v).trim() !== ''; return (f(r[lc + 1]) ? 2 : 0) + (r.slice(lc + 2).some(f) ? 1 : 0); }, L = {};
+  rows.slice(0, 80).forEach((r, i) => { const k = hnorm(r[lc]); if (k && (!(k in L) || sc(i) > sc(L[k]))) L[k] = i; });
   const ci = L['위플코드'] ?? L['제품코드'] ?? L['상품코드']; if (L['센터정산액'] == null) return null;
   const head = rows[ci], has = v => v !== '' && v != null && String(v).trim() !== '';
-  const F = [['상품명', ['위플상품명', '상품명'], 0], ['포장재원가', ['부자재단가', '포장재원가', '포장재비'], 1], ['라벨+상정보', ['라벨상정보', '라벨상정고'], 0], ['구성품금액', ['과자단가', '과자금액', '구성품비', '구성품금액'], 1], ['시스템부업비', ['시스템부업비', '시스템작업비'], 1], ['카톤비', ['택배포장박스', '카톤비'], 0], ['배송작업비', ['배송작업비'], 0], ['센터정산액', ['센터정산액'], 0]]
-    .map(([h, labs, pair]) => [h, labs.map(l => L[l]).find(i => i != null), pair]).filter(x => x[1] != null);
+  const F = [['상품명', ['위플상품명', '상품명'], 0], ['포장재원가', ['부자재단가', '포장재원가', '포장재비'], 1], ['라벨+상정보', ['라벨상정보', '라벨상정고'], 0], ['구성품금액', ['과자단가', '과자금액', '구성품비', '구성품금액'], 1], ['시스템부업비', ['시스템부업비', '시스템작업비', '부업비', '세팅비', '셋팅비', '시스템세팅비'], 1], ['카톤비', ['택배포장박스', '카톤비'], 0], ['배송작업비', ['배송작업비'], 0], ['센터정산액', ['센터정산액'], 0]]
+    // 이름이 달라도 부업비 줄은 '매입' 바로 다음 줄이라 그걸로 찾음
+    .map(([h, labs, pair]) => [h, labs.map(l => L[l]).find(i => i != null) ?? (h === '시스템부업비' && L['매입'] != null && !/작업비|배송|택배|박스/.test(hnorm(rows[L['매입'] + 1]?.[lc])) ? L['매입'] + 1 : null), pair]).filter(x => x[1] != null);
   const out = [['제품코드', ...F.map(x => x[0])]];
   for (let j = lc + 1; j < head.length; j++) {
     const code = String(head[j] ?? '').trim(); if (!code) continue;
