@@ -38,7 +38,8 @@ main{padding:20px max(1.5vw,16px) 60px}
 .card-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid var(--line)}
 .card-h h2{margin:0;font-size:17px;font-weight:800;margin-right:auto}
 .card-b{padding:16px 20px}
-h1{font-size:26px;line-height:1.15;margin:4px 0 4px;letter-spacing:-.02em}
+h1{font-size:24px;line-height:1.2;margin:6px 0 14px;letter-spacing:-.02em}
+h1:has(+.lede){margin-bottom:4px}
 .lede{color:var(--sub);margin:0 0 18px}
 .btn{text-decoration:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 15px;border:1px solid var(--line);background:var(--panel);font-weight:600;cursor:pointer;white-space:nowrap}
 .btn:hover{background:var(--soft)}
@@ -53,10 +54,11 @@ h1{font-size:26px;line-height:1.15;margin:4px 0 4px;letter-spacing:-.02em}
 .seg button.on{background:var(--panel);color:var(--blue);box-shadow:inset 0 0 0 1px var(--line)}
 .field{display:flex;flex-direction:column;gap:5px}
 .field label{font-size:13px;font-weight:600;color:var(--sub)}
-input[type=text],input[type=number],input[type=date],input[type=month],input[type=search],select{height:40px;border:1px solid var(--line);background:var(--panel);padding:0 11px;font-size:15px}
+input[type=text],input[type=password],input[type=number],input[type=date],input[type=month],input[type=search],select{height:40px;border:1px solid var(--line);background:var(--panel);padding:0 11px;font-size:15px}
 input:focus,select:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px var(--blue-soft)}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .bar .grow{flex:1}
+td .bar{flex-wrap:nowrap}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:var(--panel);border:1px solid var(--line);padding:14px 16px}
 .kpi span{display:block;color:var(--sub);font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -149,7 +151,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
 .formula{font-size:13px;color:var(--sub);line-height:1.8}
 .formula b{color:var(--ink)}
 @media(max-width:1180px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:760px){.dlg-b{grid-template-columns:1fr}.top-in{gap:8px;padding-block:8px}nav a{padding:8px 10px}nav a span{display:none}.chip{display:none}}
+@media(max-width:760px){.dlg-b{grid-template-columns:1fr}.top-in{gap:0 8px;padding:0 12px;min-height:54px}.logo{flex:1;font-size:17px}.logo i{width:30px;height:30px;font-size:15px}.who{order:2}nav{order:3;flex:1 0 100%;flex-wrap:nowrap;gap:0;margin:0 -12px;border-top:1px solid var(--line)}nav a{flex:1;justify-content:center;flex-direction:column;gap:2px;padding:7px 2px;font-size:11px;letter-spacing:-.02em;position:relative}nav a.on{box-shadow:inset 0 -2px 0 var(--blue);background:none}nav a .badge{position:absolute;top:4px;left:calc(50% + 6px);margin:0}.chip{display:none}main{padding-top:14px}}
 @media(max-width:600px){h1{font-size:22px}.form{grid-template-columns:1fr}.card-h,.card-b{padding:14px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* ---- v2: 로그인 · 범위 선택 · 월별 등록 ---- */
@@ -164,26 +166,25 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
 .msg.bad{color:var(--red);border-color:color-mix(in srgb,var(--red) 35%,var(--line))}
 .msg.good{color:var(--blue);border-color:color-mix(in srgb,var(--blue) 35%,var(--line))}
 .who{display:flex;align-items:center;gap:8px}
-.scope{display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--line);background:var(--panel);margin-bottom:16px}
+.scope{display:grid;overflow:hidden;grid-template-columns:minmax(0,1fr);border:1px solid var(--line);background:var(--panel);margin-bottom:16px}
 .scope-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line)}
 .scope-top b{font-size:14px}
-.tree{display:grid;grid-template-columns:150px 110px minmax(0,1fr);font-size:14px}
-.tree>div{border-bottom:1px solid var(--line);padding:6px 8px;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
-.tree .tb{background:light-dark(#5f6577,#2a2f3a);color:#fff;justify-content:center;font-weight:700}
+.tree{display:grid;grid-template-columns:130px 90px minmax(0,1fr);font-size:14px;margin-bottom:-1px}
+.tree>div{border-bottom:1px solid var(--line);padding:5px 8px;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.tree .tb{background:var(--soft);color:var(--ink);justify-content:center;font-weight:800}
 .tree .tc{background:var(--soft);justify-content:center;font-weight:700;border-left:1px solid var(--line)}
 .tree .tn{border-left:1px solid var(--line)}
 .pick{border:1px solid transparent;background:none;padding:6px 10px;cursor:pointer;color:inherit;font:inherit;min-height:32px}
 .pick:hover{border-color:var(--line);background:var(--panel)}
-.tb .pick:hover{background:rgba(255,255,255,.12);border-color:transparent}
 .pick.on{background:var(--blue);color:#fff;border-color:var(--blue)}
 .pick small{font-size:11px;color:var(--sub);margin-left:4px}.pick.on small{color:#dfe6ff}
 .mtabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line);padding:0 20px}
 .mtabs button{border:0;background:none;padding:12px 14px;font-weight:700;color:var(--sub);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;min-height:44px}
 .mtabs button.on{color:var(--blue);border-bottom-color:var(--blue)}
-.years{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.years{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .yr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:18px 20px;border:1px solid var(--line);background:var(--panel);cursor:pointer;text-align:left;font:inherit;color:inherit;min-height:84px}
 .yr:hover{border-color:var(--blue)}
-.yr b{font-size:22px;letter-spacing:-.02em}.yr span{color:var(--sub);font-size:13px;display:block}
+.yr b{font-size:22px;letter-spacing:-.02em}.yr span{color:var(--sub);font-size:13px;display:block;margin-top:2px}
 .yr i{font-style:normal;font-size:22px;color:var(--sub)}
 .crumb{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:15px}
 .crumb a{color:var(--blue);text-decoration:none;font-weight:700;cursor:pointer}
@@ -198,7 +199,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
 .matrix td,.matrix th{text-align:center}
 .matrix td.ok{color:var(--blue);font-weight:800}
 .badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;background:var(--red);color:#fff;font-size:11px;font-weight:800;margin-left:4px}
-@media(max-width:700px){.tree{grid-template-columns:90px 70px minmax(0,1fr)}}
+@media(max-width:700px){.tree{grid-template-columns:minmax(0,1fr)}.tree .tb{grid-row:auto!important;justify-content:flex-start;padding:7px 12px;font-size:13px}.tree .tc{justify-content:flex-start;border-left:0;padding:6px 12px 0;background:none;color:var(--sub);font-size:12.5px;border-bottom:0}.tree .tn{border-left:0;padding:4px 8px 10px;gap:6px}.tree .pick{border-color:var(--line);font-size:13.5px;padding:5px 10px}.scope-top .hint{display:none}}
 </style>
 </head>
 <body>
@@ -209,14 +210,14 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
     <div class="seg" id="authSeg"><button data-a="login" class="on">로그인</button><button data-a="signup">센터 가입</button></div>
     <form id="loginF">
       <div class="field"><label for="lId">아이디</label><input type="text" id="lId" autocomplete="username" required></div>
-      <div class="field"><label for="lPw">비밀번호</label><input type="password" id="lPw" autocomplete="current-password" required style="height:40px;border:1px solid var(--line);background:var(--panel);padding:0 11px;font-size:15px"></div>
+      <div class="field"><label for="lPw">비밀번호</label><input type="password" id="lPw" autocomplete="current-password" required></div>
       <div id="lMsg"></div>
       <button class="btn pri">로그인</button>
     </form>
     <form id="adminF" class="hidden">
       <div class="msg good">처음 접속이에요. 본사 관리자 계정을 먼저 만들어주세요. 한 번만 만들 수 있어요.</div>
       <div class="field"><label for="aId">관리자 아이디</label><input type="text" id="aId" autocomplete="username" placeholder="영문·숫자 4자 이상" required></div>
-      <div class="field"><label for="aPw">비밀번호</label><input type="password" id="aPw" autocomplete="new-password" placeholder="8자 이상" required style="height:40px;border:1px solid var(--line);background:var(--panel);padding:0 11px;font-size:15px"></div>
+      <div class="field"><label for="aPw">비밀번호</label><input type="password" id="aPw" autocomplete="new-password" placeholder="8자 이상" required></div>
       <div id="aMsg"></div>
       <button class="btn pri">관리자 계정 만들기</button>
     </form>
@@ -224,7 +225,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
       <div class="form">
         <div class="field full"><label for="gName">이름 (센터명) *</label><input type="text" id="gName" placeholder="예: 과자답례 - 나무1" required></div>
         <div class="field"><label for="gId">아이디 *</label><input type="text" id="gId" autocomplete="username" placeholder="영문·숫자 4자 이상" required></div>
-        <div class="field"><label for="gPw">비밀번호 *</label><input type="password" id="gPw" autocomplete="new-password" placeholder="8자 이상" required style="height:40px;border:1px solid var(--line);background:var(--panel);padding:0 11px;font-size:15px"></div>
+        <div class="field"><label for="gPw">비밀번호 *</label><input type="password" id="gPw" autocomplete="new-password" placeholder="8자 이상" required></div>
       </div>
       <div id="gMsg"></div>
       <button class="btn pri">가입 신청</button>
@@ -324,8 +325,8 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
       <div class="full adm"><button class="btn pri" id="sSave">계산 기준 저장</button></div>
     </div></div>
     <div class="card cen"><div class="card-h"><h2>비밀번호 변경</h2></div><form class="card-b form" id="pwF">
-      <div class="field full"><label for="pOld">지금 비밀번호</label><input type="password" id="pOld" autocomplete="current-password" required style="height:40px;border:1px solid var(--line);background:var(--panel);padding:0 11px;font-size:15px"></div>
-      <div class="field full"><label for="pNew">새 비밀번호 (8자 이상)</label><input type="password" id="pNew" autocomplete="new-password" required style="height:40px;border:1px solid var(--line);background:var(--panel);padding:0 11px;font-size:15px"></div>
+      <div class="field full"><label for="pOld">지금 비밀번호</label><input type="password" id="pOld" autocomplete="current-password" required></div>
+      <div class="field full"><label for="pNew">새 비밀번호 (8자 이상)</label><input type="password" id="pNew" autocomplete="new-password" required></div>
       <div class="full"><button class="btn pri">비밀번호 바꾸기</button></div>
     </form></div>
   </div>
@@ -529,7 +530,7 @@ function renderSales() {
     const fmt = v => mk === 'qty' ? won(v) : short(v);
     const avg = vals.reduce((x, v) => x + v, 0) / sel.length, hk = ui.focus && sel.includes(ui.focus) ? ui.focus : sel[sel.length - 1];
     const fit = Math.max(3, Math.floor(($('#chart').clientWidth - 72) / 64)), every = Math.max(1, Math.ceil(sel.length / fit)), hi = sel.indexOf(hk);
-    $('#chart').innerHTML = `<div class="plot">${ticks.map(t => `<div class="gl ${t ? '' : 'zero'}" style="bottom:${t / top * 100}%"><span style="right:-72px">${t ? fmt(t) : '0'}</span></div>`).join('')}
+    $('#chart').innerHTML = `<div class="plot">${ticks.map(t => `<div class="gl ${t ? '' : 'zero'}" style="bottom:${t / top * 100}%"><span style="right:-72px${sel.length > 1 && t && Math.abs(t - avg) / top * ($('#chart').clientHeight - 74) < 16 ? ';visibility:hidden' : ''}">${t ? fmt(t) : '0'}</span></div>`).join('')}
       ${sel.length > 1 ? `<div class="avg" style="bottom:${Math.max(0, avg) / top * 100}%"><span style="right:-72px">평균 ${fmt(avg)}</span></div>` : ''}
       <div class="bars">${sel.map((k, i) => { const a = per[k], v = val(a), h = Math.max(0, v / top * 100), ph = mk === 'settle' && a.cQty && a.settle ? Math.max(0, Math.min(1, a.profit / a.settle)) * 100 : 0;
         return `<div class="col ${k === hk ? 'hl' : ''}" data-k="${esc(k)}"><div class="b" style="height:${h}%"><div class="p" style="height:${ph}%"></div></div><div class="tip" style="bottom:calc(${h}% + 2px)"><b>${fmt(v)}${mUnit}</b><small>${mk === 'qty' ? short(a.settle) + '원' : won(a.qty) + '개'}</small><i></i></div><span class="x">${k === hk || (i % every === 0 && Math.abs(i - hi) >= every) ? esc(label(k)) : ''}</span></div>`; }).join('')}</div></div>`;
