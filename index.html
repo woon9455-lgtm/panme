@@ -93,14 +93,12 @@ td .bar{flex-wrap:nowrap}
 .legend span{white-space:nowrap}.legend i{display:inline-block;width:11px;height:11px;margin-right:5px;vertical-align:-1px}
 .tw{overflow-x:auto}
 #tbl,#ptbl{overflow:auto;max-height:calc(100vh - 140px);overscroll-behavior-x:contain}#tbl thead th,#ptbl thead th{position:sticky;z-index:2}#tbl thead tr:first-child th,#ptbl thead tr:first-child th{top:0}#tbl thead tr+tr th,#ptbl thead tr+tr th{top:var(--h1,30px)}#tbl thead th:not([class*=g]),#ptbl thead th:not([class*=g]){background:var(--panel)}th.fold{cursor:pointer;user-select:none;white-space:nowrap}th.fold:hover{filter:brightness(.95)}
-.rail{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}.rail.hidden{display:none}
-.rail .rb{flex:none;width:30px;height:30px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:17px;line-height:1;cursor:pointer;display:grid;place-items:center}.rail .rb:hover:not(:disabled){background:var(--soft)}.rail .rb:disabled{opacity:.35;cursor:default}
-.rail .track{position:relative;flex:1;height:30px;background:var(--soft);cursor:pointer;overflow:hidden;touch-action:none}
-.rail .seg{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;border-left:1px solid var(--panel)}
-.rail .seg.g0{color:var(--sub)}.rail .seg.g1{background:var(--k1s);color:var(--k1)}.rail .seg.g5{background:var(--k5s);color:var(--k5)}.rail .seg.g2{background:var(--k2s);color:var(--k2)}.rail .seg.g6{background:var(--k6s);color:var(--k6)}
-.rail .thumb{position:absolute;top:0;bottom:0;border:2px solid var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent);cursor:grab;min-width:24px}.rail .thumb:active,.rail.drag .thumb{cursor:grabbing;background:color-mix(in srgb,var(--ink) 14%,transparent)}
-.rail .rh{flex:none;font-size:12px;color:var(--sub);white-space:nowrap}
-@media(max-width:760px){.rail .rh{display:none}}
+.rail{display:flex;align-items:center;gap:10px;padding:10px 14px}.rail.hidden{display:none}
+.rail .rb{flex:none;width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:var(--sub);font-size:18px;line-height:1;cursor:pointer;display:grid;place-items:center;transition:background .15s,color .15s}.rail .rb:hover:not(:disabled){background:var(--soft);color:var(--ink)}.rail .rb:disabled{opacity:.25;cursor:default}
+.rail .track{position:relative;flex:1;height:22px;cursor:pointer;touch-action:none}
+.rail .track::before{content:"";position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:99px;background:color-mix(in srgb,var(--sub) 16%,transparent);transition:height .15s,margin .15s}
+.rail .thumb{position:absolute;top:50%;height:6px;margin-top:-3px;border-radius:99px;background:color-mix(in srgb,var(--ink) 42%,transparent);cursor:grab;min-width:28px;transition:height .15s,margin .15s,background .15s}
+.rail .track:hover::before,.rail.drag .track::before{height:10px;margin-top:-5px}.rail .track:hover .thumb,.rail.drag .thumb{height:10px;margin-top:-5px;background:color-mix(in srgb,var(--ink) 62%,transparent)}.rail.drag .thumb{cursor:grabbing}
 #tbl::-webkit-scrollbar,#ptbl::-webkit-scrollbar{height:10px;width:10px}#tbl::-webkit-scrollbar-thumb,#ptbl::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--sub) 45%,transparent);border:2px solid var(--panel)}
 table{border-collapse:collapse;width:100%;font-size:13.5px}
 th{background:var(--soft);color:var(--sub);font-weight:700;font-size:12.5px;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:center;vertical-align:middle}
@@ -557,7 +555,7 @@ function fold(t, tag) {
 // 표 위쪽 가로 이동 막대: 묶음(매입·작업비·센터·센터 실정산) 지도 + 지금 보이는 범위. 끌기·클릭·◀▶·휠로 이동
 function rail(box) {
   if (!box) return; let r = box.previousElementSibling;
-  if (!r || !r.classList.contains('rail')) { r = document.createElement('div'); r.className = 'rail'; r.innerHTML = '<button class="rb" data-d="-1" aria-label="왼쪽으로">‹</button><div class="track"></div><button class="rb" data-d="1" aria-label="오른쪽으로">›</button><span class="rh">끌거나 눌러서 이동</span>'; box.before(r);
+  if (!r || !r.classList.contains('rail')) { r = document.createElement('div'); r.className = 'rail'; r.innerHTML = '<button class="rb" data-d="-1" aria-label="왼쪽으로">‹</button><div class="track"></div><button class="rb" data-d="1" aria-label="오른쪽으로">›</button>'; box.before(r);
     const tr = r.querySelector('.track'), step = () => box.clientWidth * .8;
     r.querySelectorAll('.rb').forEach(b => b.onclick = () => box.scrollBy({ left: b.dataset.d * step(), behavior: 'smooth' }));
     tr.addEventListener('pointerdown', e => { const W = tr.clientWidth, k = box.scrollWidth / W, th = r.querySelector('.thumb'), onT = e.target === th;
@@ -573,9 +571,7 @@ function rail(box) {
 function draw(box, r) {
   const t = box.querySelector('table'), tr = r.querySelector('.track');
   if (!t || box.scrollWidth <= box.clientWidth + 2) { r.classList.add('hidden'); return; } r.classList.remove('hidden');
-  const W = box.scrollWidth, segs = t.tHead.rows.length > 1 ? [...t.tHead.rows[0].cells].filter(th => /\bg\d\b/.test(th.className)) : [];
-  const f = segs[0] ? segs[0].offsetLeft : 0;
-  tr.innerHTML = (f ? `<span class="seg g0" style="left:0;width:${f / W * 100}%">상품</span>` : '') + segs.map(th => `<span class="seg ${th.className.match(/\bg\d\b/)[0]}" style="left:${th.offsetLeft / W * 100}%;width:${th.offsetWidth / W * 100}%">${esc(th.dataset.g || th.textContent.trim())}</span>`).join('') + '<i class="thumb"></i>';
+  if (!tr.firstChild) tr.innerHTML = '<i class="thumb"></i>';
   sync(box, r);
 }
 function sync(box, r) {
@@ -673,11 +669,11 @@ function renderSales() {
   const cell = (v, ok = true) => ok ? won(v) : '<span class="muted">–</span>';
   const dash = '<span class="muted">–</span>', sgn = v => (v > 0 ? '+' : '') + won(v);
   // 실정산: 실부업비(개) · 실부업비 · 부업비차액(+ 더 줌 / − 덜 줌) · 실이익율
-  const real = (a, row) => { const has = a.pQty > 0, d = a.pay - a.pWork; return `<td class="c6 vs">${has && row ? won(a.pay / a.pQty) : dash}</td><td class="c6">${has ? won(a.pay) : dash}</td><td class="c6 ${has ? (d > 0 ? 'neg' : d < 0 ? 'pos' : '') : ''}">${has ? sgn(d) : dash}</td><td class="c6 ${has ? (a.realProfit >= 0 ? 'pos' : 'neg') : ''}">${has && a.pSettle ? pct(a.realProfit / a.pSettle) : dash}</td>`; };
+  const real = (a, row) => { const has = a.pQty > 0, d = a.pay - a.pWork; return `<td class="c6 vs">${has && row ? won(a.pay / a.pQty) : dash}</td><td class="c6">${has ? won(a.pay) : dash}</td><td class="c6 ${has && row ? (d > 0 ? 'neg' : d < 0 ? 'pos' : '') : ''}">${has && row ? sgn(Math.round(d / a.pQty)) : dash}</td><td class="c6 ${has ? (d > 0 ? 'neg' : d < 0 ? 'pos' : '') : ''}">${has ? sgn(d) : dash}</td><td class="c6 ${has ? (a.realProfit >= 0 ? 'pos' : 'neg') : ''}">${has && a.pSettle ? pct(a.realProfit / a.pSettle) : dash}</td>`; };
   const money = (a, ok, row = true) => `<td>${cell(a.pkg, ok)}</td><td>${cell(a.fee, ok)}</td><td>${cell(a.comp, ok)}</td><td class="sumc">${cell(a.sum, ok)}</td><td class="vs">${ok && row && a.cQty ? won(a.work / a.cQty) : dash}</td><td>${cell(a.work, ok)}</td><td>${cell(a.box, ok)}</td><td>${cell(a.ship, ok)}</td><td class="sumc">${cell(a.wsum, ok)}</td><td class="sumc tot">${cell(a.cost, ok)}</td><td><b>${won(a.settle)}</b></td><td class="${ok ? (a.profit >= 0 ? 'pos' : 'neg') : ''}">${ok ? pct(a.profit / (a.cSettle || a.settle)) : '<span class="muted">–</span>'}</td>${real(a, row)}`;
   const st = ui.sort, S2 = (l, k, c) => sth(l, k, st, c);
-  const head2 = S2('포장재원가', 'pkg', 'g1 vs') + S2('라벨+상정보', 'fee', 'g1') + S2('구성품금액', 'comp', 'g1') + S2('매입원가합', 'sum', 'g1 sumc') + S2('시스템부업비(개)', 'workU', 'g5 vs') + S2('시스템부업비', 'work', 'g5') + S2('카톤비', 'box', 'g5') + S2('배송작업비', 'ship', 'g5') + S2('작업비합', 'wsum', 'g5 sumc') + S2('총 매입원가', 'cost', 'sumc tot vs') + S2('센터정산가', 'settle', 'g2 vs') + S2('센터이익율', 'rate', 'g2') + S2('실부업비(개)', 'payU', 'g6 vs') + S2('실부업비', 'pay', 'g6') + S2('부업비차액', 'diff', 'g6') + S2('실이익율', 'rrate', 'g6');
-  const grp = (n, m) => `<tr><th class="grp" colspan="${n}"></th><th class="grp vs" colspan="${m}"></th><th class="grp g1 vs" colspan="4">매입</th><th class="grp g5 vs" colspan="5">작업비</th><th class="grp vs"></th><th class="grp g2 vs" colspan="2">센터</th><th class="grp g6 vs" colspan="4">센터 실정산</th></tr>`;
+  const head2 = S2('포장재원가', 'pkg', 'g1 vs') + S2('라벨+상정보', 'fee', 'g1') + S2('구성품금액', 'comp', 'g1') + S2('매입원가합', 'sum', 'g1 sumc') + S2('시스템부업비(개)', 'workU', 'g5 vs') + S2('시스템부업비', 'work', 'g5') + S2('카톤비', 'box', 'g5') + S2('배송작업비', 'ship', 'g5') + S2('작업비합', 'wsum', 'g5 sumc') + S2('총 매입원가', 'cost', 'sumc tot vs') + S2('센터정산가', 'settle', 'g2 vs') + S2('센터이익율', 'rate', 'g2') + S2('실부업비(개)', 'payU', 'g6 vs') + S2('실부업비', 'pay', 'g6') + S2('부업비차액(개)', 'diffU', 'g6') + S2('부업비차액', 'diff', 'g6') + S2('실이익율', 'rrate', 'g6');
+  const grp = (n, m) => `<tr><th class="grp" colspan="${n}"></th><th class="grp vs" colspan="${m}"></th><th class="grp g1 vs" colspan="4">매입</th><th class="grp g5 vs" colspan="5">작업비</th><th class="grp vs"></th><th class="grp g2 vs" colspan="2">센터</th><th class="grp g6 vs" colspan="5">센터 실정산</th></tr>`;
   const q = ui.q.trim().toLowerCase();
   const fk = ui.focus && sel.includes(ui.focus) ? ui.focus : '', fsel = fk ? [fk] : sel, ftot = fk ? per[fk] : tot;
   $('#tblT').textContent = '상품별 조회 · ' + (fk ? label(fk) : rng); $('#unfocus').classList.toggle('hidden', !fk);
@@ -685,7 +681,7 @@ function renderSales() {
   for (const k of fsel) for (const [c, qn] of Object.entries(all[k])) by[c] = (by[c] || 0) + qn;
   let list = Object.entries(by).map(([c, qn]) => { const p = S.products[c] || { key: c, cid: +c.split('|')[0], code: c.split('|').slice(1).join('|'), name: '(미등록 상품)', center: CEN[c.split('|')[0]]?.name || '', settle: 0 }; const a = zero(); addTo(a, p, qn); return { p, a, ok: unit(p).hasCost }; });
   if (q) list = list.filter(r => (r.p.code + ' ' + r.p.name + ' ' + r.p.center).toLowerCase().includes(q));
-  sortBy(list, st, (r, k) => k === 'code' || k === 'name' || k === 'center' ? r.p[k] : k === 'unit' ? num(r.p.settle) : k === 'qty' || k === 'settle' ? r.a[k] : !r.ok ? null : k === 'rate' ? (r.a.settle ? r.a.profit / r.a.settle : null) : k === 'workU' ? (r.a.cQty ? r.a.work / r.a.cQty : null) : ['payU', 'pay', 'diff', 'rrate'].includes(k) ? (!r.a.pQty ? null : k === 'payU' ? r.a.pay / r.a.pQty : k === 'pay' ? r.a.pay : k === 'diff' ? r.a.pay - r.a.pWork : r.a.realProfit / r.a.pSettle) : r.a[k]);
+  sortBy(list, st, (r, k) => k === 'code' || k === 'name' || k === 'center' ? r.p[k] : k === 'unit' ? num(r.p.settle) : k === 'qty' || k === 'settle' ? r.a[k] : !r.ok ? null : k === 'rate' ? (r.a.settle ? r.a.profit / r.a.settle : null) : k === 'workU' ? (r.a.cQty ? r.a.work / r.a.cQty : null) : ['payU', 'pay', 'diffU', 'diff', 'rrate'].includes(k) ? (!r.a.pQty ? null : k === 'payU' ? r.a.pay / r.a.pQty : k === 'diffU' ? (r.a.pay - r.a.pWork) / r.a.pQty : k === 'pay' ? r.a.pay : k === 'diff' ? r.a.pay - r.a.pWork : r.a.realProfit / r.a.pSettle) : r.a[k]);
   const per_ = 50, pages = Math.max(1, Math.ceil(list.length / per_)); ui.page = Math.min(ui.page, pages);
   const view = list.slice((ui.page - 1) * per_, ui.page * per_);
   $('#tbl').innerHTML = list.length ? `<table><thead>${grp(4, 2)}<tr>${S2('센터명', 'center')}${S2('제품코드', 'code')}<th>사진</th>${S2('상품명', 'name')}${S2('판매수량', 'qty', 'vs')}${S2('단가(정산)', 'unit')}${head2}</tr></thead><tbody>${view.map(({ p, a, ok }) => `<tr class="click" data-c="${esc(p.key)}"><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td><td class="c">${img(p.img)}</td><td class="l name">${esc(p.name)}${ok ? '' : ' <span class="pill warn">원가 미입력</span>'}</td><td>${won(a.qty)}</td><td>${won(num(p.settle))}</td>${money(ok ? a : Object.assign(a, { cSettle: a.settle }), ok)}</tr>`).join('')}</tbody><tfoot><tr><td class="l" colspan="4">합계 (${list.length}개 상품)</td><td>${won(list.reduce((s, r) => s + r.a.qty, 0))}</td><td></td>${money(ftot, ftot.cQty > 0, false)}</tr></tfoot></table>` : '<div class="empty"><strong>검색 결과가 없습니다</strong></div>';
