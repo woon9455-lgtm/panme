@@ -59,7 +59,7 @@ input:focus,select:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .bar .grow{flex:1}
 td .bar{flex-wrap:nowrap}
-.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:var(--panel);border:1px solid var(--line);padding:14px 16px}
 .kpi span{display:block;color:var(--sub);font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi strong{display:block;font-size:clamp(18px,1.7vw,26px);overflow:hidden;text-overflow:ellipsis;font-weight:800;letter-spacing:-.02em;margin:3px 0 2px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -161,7 +161,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
 .hist td{text-align:left}
 .formula{font-size:13px;color:var(--sub);line-height:1.8}
 .formula b{color:var(--ink)}
-@media(max-width:1180px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1180px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.dlg-b{grid-template-columns:1fr}.top-in{gap:0 8px;padding:0 12px;min-height:54px}.logo{flex:1;font-size:17px}.logo i{width:30px;height:30px;font-size:15px}.who{order:2}nav{order:3;flex:1 0 100%;flex-wrap:nowrap;gap:0;margin:0 -12px;border-top:1px solid var(--line)}nav a{flex:1;justify-content:center;flex-direction:column;gap:2px;padding:7px 2px;font-size:11px;letter-spacing:-.02em;position:relative}nav a.on{box-shadow:inset 0 -2px 0 var(--blue);background:none}nav a .badge{position:absolute;top:4px;left:calc(50% + 6px);margin:0}.chip{display:none}main{padding-top:14px}}
 @media(max-width:600px){h1{font-size:22px}.form{grid-template-columns:1fr}.card-h,.card-b{padding:14px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -323,7 +323,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
   </div>
   <div class="card"><div class="card-b formula">
     <b>계산식</b> · 구성품금액합계 = 포장재원가 + 구성품금액 · 카톤비 = 직접 넣은 값 (비어 있으면 구성품금액합계 × 원당적용비율) · 시스템원가 = 구성품금액합계 + 카톤비 + 시스템부업비 ·
-    시스템수익 = 센터정산액 − 시스템원가 · 수익율 = 시스템수익 ÷ 센터정산액 · 부업비차액 = 지급부업비 − 시스템부업비
+    시스템수익 = 센터정산액 − 시스템원가 · 수익율 = 시스템수익 ÷ 센터정산액
   </div></div>
 </section>
 
@@ -372,7 +372,6 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
       <div class="field"><label for="fComp">구성품금액</label><input type="number" id="fComp"></div>
       <div class="field"><label for="fFee">카톤비 <span class="hint">비우면 비율로 계산</span></label><input type="number" id="fFee"></div>
       <div class="field"><label for="fWork">시스템부업비</label><input type="number" id="fWork"></div>
-      <div class="field"><label for="fPay">지급부업비</label><input type="number" id="fPay"></div>
       <div class="field"><label for="fSupply">센터공급가</label><input type="number" id="fSupply"></div>
       <div class="field"><label for="fSettle">센터정산액</label><input type="number" id="fSettle"></div>
     </div>
@@ -504,7 +503,7 @@ function periodRows() {
 }
 const label = k => ui.unit === 'year' ? k + '년' : k.slice(0, 4) + '.' + k.slice(5);
 const short = v => Math.abs(v) >= 1e8 ? (v / 1e8).toFixed(1).replace(/\.0$/, '') + '억' : Math.abs(v) >= 1e4 ? Math.round(v / 1e4).toLocaleString('ko-KR') + '만' : won(v);
-const METRICS = [['settle', '센터정산액', '원'], ['qty', '판매수량', '개'], ['cost', '원가', '원'], ['profit', '수익', '원'], ['work', '작업비', '원'], ['pay', '부업비', '원']];
+const METRICS = [['settle', '센터정산액', '원'], ['qty', '판매수량', '개'], ['cost', '원가', '원'], ['profit', '수익', '원'], ['work', '시스템부업비', '원']];
 const MDESC = { settle: '센터정산액', qty: '판매수량', cost: '시스템원가 (원가 입력 상품)', profit: '시스템수익 (원가 입력 상품)', work: '시스템부업비 (원가 입력 상품)', pay: '지급부업비 (원가 입력 상품)' };
 
 /* ---------- 정렬 · 세로 구분선 ---------- */
@@ -547,8 +546,6 @@ function renderSales() {
     ['판매수량', won(tot.qty) + '개', ch(tot.qty, prev.qty)],
     ['시스템원가', anyCost ? won(tot.cost) + '원' : '–', anyCost ? '<small>원가 입력 상품 기준</small>' : '<small>원가 미입력</small>'],
     ['시스템수익', anyCost ? won(tot.profit) + '원' : '–', anyCost ? `<small class="${tot.profit >= 0 ? 'up' : 'down'}">수익율 ${pct(tot.profit / tot.cSettle)}</small>` : '<small>원가 미입력</small>'],
-    ['지급작업비', anyCost ? won(tot.pay) + '원' : '–', '<small>지급부업비 × 수량</small>'],
-    ['부업비차액', anyCost ? won(tot.diff) + '원' : '–', '<small>지급작업비 − 시스템부업비</small>'],
   ].map(([t, v, s, c]) => `<div class="kpi ${c || ''}"><span>${t}</span><strong>${v}</strong><div class="s">${s}</div></div>`).join('');
   const nc = tot.noCost.size, ms = tot.missing.size, cn = $('#costNote');
   if (nc || ms) { cn.classList.remove('hidden'); cn.innerHTML = `<span>${nc ? `이 기간에 팔린 상품 중 <b>${nc}개</b>는 원가(포장재원가·구성품금액·작업비)가 비어 있어 원가·수익 계산에서 빠졌습니다.` : ''} ${ms ? `<b>${ms}개</b> 코드는 상품관리에 등록되지 않았습니다.` : ''}</span><a class="btn sm" href="#products" id="goNc">상품관리에서 입력</a>`; }
@@ -578,6 +575,7 @@ function renderSales() {
   } else $('#byInfo').textContent = '모든 상품 합계';
 
   // 그래프 (탭별)
+  if (!METRICS.some(x => x[0] === ui.metric)) ui.metric = 'settle';
   const mk = ui.metric, [, mLabel, mUnit] = METRICS.find(x => x[0] === mk), costM = !['settle', 'qty'].includes(mk);
   const val = a => mk === 'qty' ? a.qty : a[mk];
   $('#chartT').textContent = `${byName}${ui.unit === 'month' ? '월별' : '연도별'} ${MDESC[mk]} · ${rng}`;
@@ -597,10 +595,10 @@ function renderSales() {
 
   // 표
   const cell = (v, ok = true) => ok ? won(v) : '<span class="muted">–</span>';
-  const money = (a, ok) => `<td>${cell(a.pkg, ok)}</td><td>${cell(a.comp, ok)}</td><td>${cell(a.sum, ok)}</td><td>${cell(a.fee, ok)}</td><td>${cell(a.work, ok)}</td><td>${cell(a.cost, ok)}</td><td><b>${won(a.settle)}</b></td><td class="${ok ? (a.profit >= 0 ? 'pos' : 'neg') : ''}">${cell(a.profit, ok)}</td><td>${ok ? pct(a.profit / (a.cSettle || a.settle)) : '<span class="muted">–</span>'}</td><td>${cell(a.pay, ok)}</td><td class="${ok && a.diff < 0 ? 'neg' : ''}">${cell(a.diff, ok)}</td>`;
+  const money = (a, ok) => `<td>${cell(a.pkg, ok)}</td><td>${cell(a.comp, ok)}</td><td>${cell(a.sum, ok)}</td><td>${cell(a.fee, ok)}</td><td>${cell(a.work, ok)}</td><td>${cell(a.cost, ok)}</td><td><b>${won(a.settle)}</b></td><td class="${ok ? (a.profit >= 0 ? 'pos' : 'neg') : ''}">${cell(a.profit, ok)}</td><td>${ok ? pct(a.profit / (a.cSettle || a.settle)) : '<span class="muted">–</span>'}</td>`;
   const st = ui.sort, S2 = (l, k, c) => sth(l, k, st, c);
-  const head2 = S2('포장재원가', 'pkg', 'g1 vs') + S2('구성품금액', 'comp', 'g1') + S2('구성품금액합계', 'sum', 'g1') + S2('카톤비', 'fee', 'g1') + S2('시스템부업비', 'work', 'g1') + S2('시스템원가', 'cost', 'g1') + S2('센터정산액', 'settle', 'g2 vs') + S2('시스템수익', 'profit', 'g3 vs') + S2('수익율', 'rate', 'g3') + S2('지급작업비', 'pay', 'g4 vs') + S2('부업비차액', 'diff', 'g4');
-  const grp = (n, m) => `<tr><th class="grp" colspan="${n}"></th><th class="grp vs" colspan="${m}"></th><th class="grp g1 vs" colspan="6">원가</th><th class="grp g2 vs">정산</th><th class="grp g3 vs" colspan="2">수익</th><th class="grp g4 vs" colspan="2">작업비</th></tr>`;
+  const head2 = S2('포장재원가', 'pkg', 'g1 vs') + S2('구성품금액', 'comp', 'g1') + S2('구성품금액합계', 'sum', 'g1') + S2('카톤비', 'fee', 'g1') + S2('시스템부업비', 'work', 'g1') + S2('시스템원가', 'cost', 'g1') + S2('센터정산액', 'settle', 'g2 vs') + S2('시스템수익', 'profit', 'g3 vs') + S2('수익율', 'rate', 'g3');
+  const grp = (n, m) => `<tr><th class="grp" colspan="${n}"></th><th class="grp vs" colspan="${m}"></th><th class="grp g1 vs" colspan="6">원가</th><th class="grp g2 vs">정산</th><th class="grp g3 vs" colspan="2">수익</th></tr>`;
   const q = ui.q.trim().toLowerCase();
   const fk = ui.focus && sel.includes(ui.focus) ? ui.focus : '', fsel = fk ? [fk] : sel, ftot = fk ? per[fk] : tot;
   $('#tblT').textContent = '상품별 조회 · ' + (fk ? label(fk) : rng); $('#unfocus').classList.toggle('hidden', !fk);
@@ -649,11 +647,11 @@ function renderProducts() {
   $('#imgInfo').textContent = `${scopeLabel()} · 상품 ${won(all.length)}개 · 사진 연결 ${won(linked)}개` + (ADM() ? ` · 이미지주소 ${won(ni)}개 보유` : '');
   const per = 50, pages = Math.max(1, Math.ceil(list.length / per)); ui.ppage = Math.min(ui.ppage, pages);
   const v = list.slice((ui.ppage - 1) * per, ui.ppage * per);
-  $('#ptbl').innerHTML = list.length ? `<table><thead><tr><th class="grp" colspan="5"></th><th class="grp g1 vs" colspan="6">원가</th><th class="grp g2 vs" colspan="2">센터</th><th class="grp g3 vs" colspan="2">수익</th><th class="grp g4 vs" colspan="2">작업비</th><th class="grp vs"></th></tr>
-  <tr><th>사진</th>${P('센터명', 'center')}${P('제품코드', 'code')}${P('상품명', 'name')}${P('카테고리', 'cat')}${P('포장재원가', 'pkg', 'g1 vs')}${P('구성품금액', 'comp', 'g1')}${P('구성품금액합계', 'sum', 'g1')}${P('카톤비', 'fee', 'g1')}${P('시스템부업비', 'work', 'g1')}${P('시스템원가', 'cost', 'g1')}${P('센터공급가', 'supply', 'g2 vs')}${P('센터정산액', 'settle', 'g2')}${P('시스템수익', 'profit', 'g3 vs')}${P('수익율', 'rate', 'g3')}${P('지급부업비', 'pay', 'g4 vs')}${P('부업비차액', 'diff', 'g4')}<th class="vs"></th></tr></thead>
+  $('#ptbl').innerHTML = list.length ? `<table><thead><tr><th class="grp" colspan="5"></th><th class="grp g1 vs" colspan="6">원가</th><th class="grp g2 vs" colspan="2">센터</th><th class="grp g3 vs" colspan="2">수익</th><th class="grp vs"></th></tr>
+  <tr><th>사진</th>${P('센터명', 'center')}${P('제품코드', 'code')}${P('상품명', 'name')}${P('카테고리', 'cat')}${P('포장재원가', 'pkg', 'g1 vs')}${P('구성품금액', 'comp', 'g1')}${P('구성품금액합계', 'sum', 'g1')}${P('카톤비', 'fee', 'g1')}${P('시스템부업비', 'work', 'g1')}${P('시스템원가', 'cost', 'g1')}${P('센터공급가', 'supply', 'g2 vs')}${P('센터정산액', 'settle', 'g2')}${P('시스템수익', 'profit', 'g3 vs')}${P('수익율', 'rate', 'g3')}<th class="vs"></th></tr></thead>
   <tbody>${v.map(p => { const u = unit(p), ok = u.hasCost, d = x => ok ? won(x) : '<span class="muted">–</span>';
     const e = (f, html, c = '') => `<td class="ed ${c}" data-k="${esc(p.key)}" data-f="${f}" tabindex="-1">${html}</td>`, z = f => num(p[f]) ? won(p[f]) : '<span class="muted">–</span>';
-    return `<tr><td class="c">${img(p.img)}</td><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td>${e('name', esc(p.name) + (ok ? '' : ' <span class="pill warn">원가 미입력</span>'), 'l name')}${e('cat', p.cat ? esc(p.cat) : '<span class="muted">–</span>', 'l cat')}${e('pkg', z('pkg'))}${e('comp', z('comp'))}<td>${d(u.sum)}</td>${e('fee', p.fee != null && p.fee !== '' ? won(p.fee) : `<span class="auto" title="직접 넣은 값이 없어서 비율로 계산했어요">${d(u.fee)}</span>`)}${e('work', z('work'))}<td>${d(u.cost)}</td>${e('supply', z('supply'))}${e('settle', '<b>' + won(u.settle) + '</b>')}<td class="${ok ? (u.profit >= 0 ? 'pos' : 'neg') : ''}">${d(u.profit)}</td><td>${ok && u.settle ? pct(u.profit / u.settle) : '<span class="muted">–</span>'}</td>${e('pay', z('pay'))}<td class="${ok && u.diff < 0 ? 'neg' : ''}">${d(u.diff)}</td><td><button class="btn sm" data-edit="${esc(p.key)}">상세</button></td></tr>`; }).join('')}</tbody></table>`
+    return `<tr><td class="c">${img(p.img)}</td><td class="c">${esc(p.center || '–')}</td><td class="c">${codeBtn(p.code)}</td>${e('name', esc(p.name) + (ok ? '' : ' <span class="pill warn">원가 미입력</span>'), 'l name')}${e('cat', p.cat ? esc(p.cat) : '<span class="muted">–</span>', 'l cat')}${e('pkg', z('pkg'))}${e('comp', z('comp'))}<td>${d(u.sum)}</td>${e('fee', p.fee != null && p.fee !== '' ? won(p.fee) : `<span class="auto" title="직접 넣은 값이 없어서 비율로 계산했어요">${d(u.fee)}</span>`)}${e('work', z('work'))}<td>${d(u.cost)}</td>${e('supply', z('supply'))}${e('settle', '<b>' + won(u.settle) + '</b>')}<td class="${ok ? (u.profit >= 0 ? 'pos' : 'neg') : ''}">${d(u.profit)}</td><td>${ok && u.settle ? pct(u.profit / u.settle) : '<span class="muted">–</span>'}</td><td><button class="btn sm" data-edit="${esc(p.key)}">상세</button></td></tr>`; }).join('')}</tbody></table>`
     : `<div class="empty"><strong>${all.length ? '조건에 맞는 상품이 없습니다' : esc(scopeLabel()) + '에 등록된 상품이 없습니다'}</strong>${all.length ? '' : '엑셀 양식에 맞춰 올리거나 개별 등록을 눌러주세요. 판매현황 엑셀을 올릴 때 자동 등록할 수도 있어요.'}</div>`;
   $('#pg2').innerHTML = pager(pages, ui.ppage, 'p2');
   vlines($('#ptbl table'));
@@ -681,7 +679,7 @@ async function copyText(t) {
 document.addEventListener('click', async e => { const b = e.target.closest('.codecp'); if (!b) return; e.stopPropagation(); e.preventDefault();
   const ok = await copyText(b.dataset.copy); toast(ok ? `${b.dataset.copy} 복사했어요.` : '복사하지 못했어요. 코드를 길게 눌러 직접 복사해주세요.');
   if (ok) { b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 900); } }, true);
-const fIds = { code: 'fCode', name: 'fName', cat: 'fCat', img: 'fImg', pkg: 'fPkg', comp: 'fComp', fee: 'fFee', work: 'fWork', pay: 'fPay', supply: 'fSupply', settle: 'fSettle' };
+const fIds = { code: 'fCode', name: 'fName', cat: 'fCat', img: 'fImg', pkg: 'fPkg', comp: 'fComp', fee: 'fFee', work: 'fWork', supply: 'fSupply', settle: 'fSettle' };
 let editing = null;
 function activeCenters() { return D.centers.filter(c => c.status === 'active'); }
 function openEdit(key) {
@@ -700,7 +698,7 @@ function calcPreview() {
   if (!o.img && S.images[o.code]) { $('#fImg').value = S.images[o.code]; o.img = S.images[o.code]; $('#fImgHint').textContent = '· 이미지주소 파일에서 자동 입력'; }
   else if (!S.images[o.code]) $('#fImgHint').textContent = '';
   const u = unit(o), r = (t, v, c = '') => `<dt>${t}</dt><dd class="${c}">${won(v)}원</dd>`;
-  $('#fCalc').innerHTML = `${o.img ? `<img src="${esc(o.img)}" alt="" referrerpolicy="no-referrer">` : ''}<h4>자동 계산 (1개당)</h4><dl>${r('구성품금액합계', u.sum)}${r(u.feeSet ? '카톤비' : `카톤비 (${num(S.settings.rate)}%)`, u.fee)}${r('시스템원가', u.cost)}${r('센터정산액', u.settle)}${r('부업비차액', u.diff, u.diff < 0 ? 'neg' : '')}<div class="big"><span>시스템수익</span><b class="${u.profit >= 0 ? 'pos' : 'neg'}">${won(u.profit)}원 · ${u.settle ? pct(u.profit / u.settle) : '–'}</b></div></dl>`;
+  $('#fCalc').innerHTML = `${o.img ? `<img src="${esc(o.img)}" alt="" referrerpolicy="no-referrer">` : ''}<h4>자동 계산 (1개당)</h4><dl>${r('구성품금액합계', u.sum)}${r(u.feeSet ? '카톤비' : `카톤비 (${num(S.settings.rate)}%)`, u.fee)}${r('시스템원가', u.cost)}${r('센터정산액', u.settle)}<div class="big"><span>시스템수익</span><b class="${u.profit >= 0 ? 'pos' : 'neg'}">${won(u.profit)}원 · ${u.settle ? pct(u.profit / u.settle) : '–'}</b></div></dl>`;
 }
 $('#pForm').addEventListener('input', calcPreview);
 $('#fSave').onclick = async e => {
