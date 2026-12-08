@@ -760,21 +760,21 @@ $('#cFile').onchange = async e => {
 $('#pFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
-    const byName = Object.fromEntries(D.centers.filter(c => c.status === 'active').map(c => [norm(c.name), c.id]));
+    const ck = v => norm(v).replace(/[-_·.]/g, ''), byName = Object.fromEntries(D.centers.filter(c => c.status === 'active').map(c => [ck(c.name), c.id]));
     const groups = {}; let nohead = true, onlyEx = 0, noCenter = 0; const diag = [];
     for (const rows of grid(await readFile(f))) {
-      const H = findHeader(rows, [PCOLS[1][1]]); if (!H) continue;
+      const H = findHeader(rows, [PCOLS.find(c => c[0] === 'code')[1]]); if (!H) continue;
       nohead = false; diag.push(`'${rows.sheet}' 시트 ${H.i + 1}행 머리글, 아래 ${rows.length - H.i - 1}행`);
       const map = PCOLS.map(([k, re]) => [k, H.h.findIndex(x => re.test(x))]).filter(x => x[1] >= 0 && x[0] !== 'cat'), cc = catCols(rows[H.i]);
       for (const r of rows.slice(H.i + 1)) {
         const o = {}; for (const [k, j] of map) o[k] = r[j];
         const code = String(o.code ?? '').trim(); if (!code) continue;
         if (code === 'FA01' && String(o.name).trim() === '예시 상품') { onlyEx++; continue; }
-        const cid = ADM() ? (byName[norm(o.center)] || scopeCenter()) : scopeCenter(); if (!cid) { noCenter++; continue; }
+        const cid = ADM() ? (byName[ck(o.center)] || scopeCenter()) : scopeCenter(); if (!cid) { noCenter++; continue; }
         const cur = S.products[cid + '|' + code] || D.products.find(p => p.center_id === cid && p.code === code);
         const p = cur ? { code, name: cur.name, img: cur.img, pkg: cur.pkg, comp: cur.comp, work: cur.work, pay: cur.pay, supply: cur.supply, settle: cur.settle } : { code, name: '', img: '', pkg: 0, comp: 0, work: 0, pay: 0, supply: 0, settle: 0 };
-        for (const [k] of map) { if (k === 'code' || k === 'center') continue; const v = o[k]; if (v === '' || v == null) continue; p[k] = k === 'name' ? String(v).trim() : k === 'img' ? (String(v).match(URL_RE) || [''])[0] : num(v); }
-        if (cc.length) { const cv = catVal(r, cc); if (cv) p.cat = cv; }
+        for (const [k] of map) { if (k === 'code' || k === 'center') continue; const v = o[k] ?? ''; p[k] = k === 'name' ? String(v).trim() : k === 'img' ? (String(v).match(URL_RE) || [''])[0] : num(v); }  // 빈 칸은 빈 값(0)으로 저장
+        if (cc.length) p.cat = catVal(r, cc);
         if (!p.img && S.images[code]) p.img = S.images[code]; if (!p.name) p.name = code;
         (groups[cid] ||= []).push(p);
       }
