@@ -186,6 +186,8 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
 .yr:hover{border-color:var(--blue)}
 .yr b{font-size:22px;letter-spacing:-.02em}.yr span{color:var(--sub);font-size:13px;display:block;margin-top:2px}
 .yr i{font-style:normal;font-size:22px;color:var(--sub)}
+.bulk{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;margin-bottom:14px;border:1px solid var(--line);background:var(--panel)}
+.bulk p{margin:0;flex:1 1 280px;color:var(--sub);font-size:14px}.bulk b{color:var(--ink)}
 .crumb{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:15px}
 .crumb a{color:var(--blue);text-decoration:none;font-weight:700;cursor:pointer}
 .months{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
@@ -305,7 +307,7 @@ dialog::backdrop{background:rgba(15,18,25,.45)}
 <!-- 판매 업로드 -->
 <section id="v-upload" class="hidden">
   <div id="upBody"></div>
-  <input type="file" id="sFile" accept=".xls,.xlsx,.csv" hidden>
+  <input type="file" id="sFile" accept=".xls,.xlsx,.csv" hidden><input type="file" id="yFile" accept=".xls,.xlsx,.csv" hidden>
 </section>
 
 <!-- 센터관리 -->
@@ -712,12 +714,12 @@ function renderUpload() {
   if (!ui.year) {
     const ys = yearsList(cid);
     el.innerHTML = `<h1>판매 업로드</h1><p class="lede">${esc(cname)} · 연도를 고르면 월별로 판매현황 엑셀을 한 개씩 올릴 수 있어요. 같은 달에 다시 올리면 새 파일로 바뀝니다.</p>
-    <div class="years">${ys.map(y => { const n = Object.keys(ups).filter(k => k.startsWith(y)).length, last = y === String(today.getFullYear()) ? today.getMonth() + 1 : 12; return `<button class="yr" data-yr="${y}"><div><b>${y}년</b><span>${n}개월 등록 · ${Math.max(0, last - n)}개월 비어 있음</span></div><i>›</i></button>`; }).join('')}</div>`;
+    ${bulkBar()}<div class="years">${ys.map(y => { const n = Object.keys(ups).filter(k => k.startsWith(y)).length, last = y === String(today.getFullYear()) ? today.getMonth() + 1 : 12; return `<button class="yr" data-yr="${y}"><div><b>${y}년</b><span>${n}개월 등록 · ${Math.max(0, last - n)}개월 비어 있음</span></div><i>›</i></button>`; }).join('')}</div>`;
     return;
   }
   const y = ui.year;
   el.innerHTML = `<div class="crumb"><a data-back="1">판매 업로드</a><span class="muted">›</span><b>${y}년</b><span class="muted">· ${esc(cname)}</span></div>
-  <div class="months">${Array.from({ length: 12 }, (_, i) => { const ym = `${y}-${String(i + 1).padStart(2, '0')}`, u = ups[ym], fut = ym > thisYM;
+  ${bulkBar()}<div class="months">${Array.from({ length: 12 }, (_, i) => { const ym = `${y}-${String(i + 1).padStart(2, '0')}`, u = ups[ym], fut = ym > thisYM;
     return `<div class="mo ${u ? 'done' : ''} ${fut ? 'future' : ''}"><h4>${i + 1}월 ${u ? '<span class="pill info">등록됨</span>' : fut ? '' : '<span class="pill warn">미등록</span>'}</h4>
       <div class="meta">${u ? `${esc(u.filename)}<br>상품 ${won(u.items)}개 · ${won(u.qty)}개 판매 · ${esc(u.uploaded_at.slice(0, 16))}` : fut ? '아직 지나지 않은 달' : '이 달의 판매현황 엑셀을 올려주세요.'}</div>
       ${fut ? '' : `<div class="bar"><button class="btn sm ${u ? '' : 'pri'}" data-up="${ym}">${u ? '다시 올리기 (덮어쓰기)' : '파일 올리기'}</button>${u ? `<button class="btn sm dan" data-del="${ym}">삭제</button>` : ''}</div>`}</div>`; }).join('')}</div>`;
@@ -729,11 +731,12 @@ function yearsList(cid) {
 }
 let upYM = '';
 $('#upBody').onclick = async e => {
-  const t = e.target.closest('[data-yr],[data-back],[data-up],[data-del],.pick'); if (!t) return;
+  const t = e.target.closest('[data-yr],[data-back],[data-up],[data-del],[data-bulk],.pick'); if (!t) return;
   if (t.classList.contains('pick')) { ui.scope = { t: 'center', v: t.dataset.v }; localStorage.setItem('cs.center', t.dataset.v); ui.year = ''; ui.from = ui.to = ''; build(); renderAll(); return; }
   if (t.dataset.yr) { ui.year = t.dataset.yr; renderUpload(); return; }
   if (t.dataset.back) { ui.year = ''; renderUpload(); return; }
   if (t.dataset.up) { upYM = t.dataset.up; $('#sFile').click(); return; }
+  if (t.dataset.bulk) { $('#yFile').click(); return; }
   if (t.dataset.del) { const ym = t.dataset.del, cid = scopeCenter(); if (await ask('월 자료 삭제', `${CEN[cid]?.name} ${ym} 판매 자료를 지울까요?`, '삭제')) { try { await api('sales/' + ym + '?center=' + cid, 'DELETE'); await reload(); renderAll(); toast('삭제했습니다.'); } catch (err) { toast(err.message); } } }
 };
 function parseMonth(wb, ym) {
@@ -753,6 +756,48 @@ function parseMonth(wb, ym) {
   }
   return { err: '위플코드/상품코드 열을 찾지 못했습니다. 판매현황 엑셀이 맞는지 확인해주세요.' };
 }
+function bulkBar() { return `<div class="bulk"><p><b>여러 달을 한 번에 올리기</b> · 1년치 판매현황 엑셀을 올리면 202601, 202602 같은 월 열을 보고 달마다 나눠서 등록해요. 한 달만 바꿀 때는 아래에서 그 달만 다시 올리면 돼요.</p><button class="btn pri" data-bulk="1">1년치 파일 올리기</button></div>`; }
+// 월 열 이름: 202601 · 2026-01 · 2026.01 · 2026/01 · 2026년 1월 · 1월(연도는 지금 보는 해)
+function monthOf(h, y0) {
+  const t = norm(h); let m = t.match(/^(20\d{2})[-./년]?(0?[1-9]|1[0-2])월?$/);
+  if (m && (t.length === 6 || /[-./년]/.test(t))) return `${m[1]}-${m[2].padStart(2, '0')}`;
+  m = t.match(/^(0?[1-9]|1[0-2])월$/); return m ? `${y0}-${m[1].padStart(2, '0')}` : '';
+}
+function parseYear(wb, y0) {
+  for (const rows of grid(wb)) {
+    const H = findHeader(rows, [/^(위플코드|상품코드|제품코드|재품코드)$/, /^상품명$/, /^(총수량|수량|판매수량|주문수량)$/, /^(제품공급가합계|공급가합계)$/, /^(센터제품수익합계|센터정산액)$/]);
+    if (!H) continue;
+    const [ci, ni, qi, si, ei] = H.idx, cols = rows[H.i].map(h => monthOf(h, y0)).map((ym, i) => [ym, i]).filter(([ym]) => ym);
+    if (!cols.length) return { err: '월 열(202601, 202602 같은 열)을 찾지 못했습니다. 한 달짜리 파일이면 그 달 칸에서 올려주세요.' };
+    const months = {}, items = {};
+    for (const r of rows.slice(H.i + 1)) {
+      const code = String(r[ci] ?? '').trim(); if (!code || /합계|총계/.test(code)) continue;
+      let sum = 0;
+      for (const [ym, i] of cols) { const q = num(r[i]); if (q) { (months[ym] ||= {})[code] = (months[ym][code] || 0) + q; sum += q; } }
+      items[code] = { name: ni >= 0 ? String(r[ni]).trim() : code, tq: qi >= 0 ? num(r[qi]) || sum : sum, sup: si >= 0 ? num(r[si]) : 0, cen: ei >= 0 ? num(r[ei]) : 0 };
+    }
+    return { months, items };
+  }
+  return { err: '위플코드/상품코드 열을 찾지 못했습니다. 판매현황 엑셀이 맞는지 확인해주세요.' };
+}
+$('#yFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const cid = scopeCenter(); if (!cid) { toast('센터를 먼저 골라주세요.'); return; }
+  try {
+    const r = parseYear(await readFile(f), ui.year || String(today.getFullYear())); if (r.err) { toast(r.err); return; }
+    const all = Object.keys(r.months).sort(), yms = all.filter(ym => ym <= thisYM), skip = all.length - yms.length;
+    if (!yms.length) { toast('판매 수량이 있는 달이 없습니다. 파일을 확인해주세요.'); return; }
+    const codes = [...new Set(yms.flatMap(ym => Object.keys(r.months[ym])))], miss = codes.filter(c => !D.products.some(p => p.center_id === cid && p.code === c));
+    const over = yms.filter(ym => D.uploads.some(u => u.center_id === cid && u.ym === ym));
+    const sumQ = ym => Object.values(r.months[ym]).reduce((a, b) => a + b, 0);
+    const ok = await ask(`${yms.length}개월 한 번에 등록`, `${CEN[cid]?.name} · ${f.name}\n\n${yms.map(ym => `${ym}  상품 ${Object.keys(r.months[ym]).length}개 · ${won(sumQ(ym))}개 판매${over.includes(ym) ? '  (덮어쓰기)' : ''}`).join('\n')}${skip ? `\n\n아직 지나지 않은 ${skip}개월은 건너뜁니다.` : ''}${miss.length ? `\n상품관리에 없는 ${miss.length}개는 자동으로 등록합니다(상품명·공급가·정산액은 파일에서).` : ''}${over.length ? `\n\n이미 올린 ${over.length}개월은 이 파일 내용으로 바뀝니다.` : ''}`, over.length ? '등록 (덮어쓰기 포함)' : '등록');
+    if (!ok) return;
+    if (miss.length) await api('products', 'PUT', { center_id: cid, items: miss.map(c => { const it = r.items[c]; return { code: c, name: it.name, img: S.images[c] || '', supply: it.tq ? Math.round(it.sup / it.tq) : 0, settle: it.tq ? Math.round(it.cen / it.tq) : 0 }; }) });
+    let done = 0;
+    for (const ym of yms) { toast(`${ym} 올리는 중… (${done + 1}/${yms.length})`); await api('sales/' + ym, 'PUT', { center_id: cid, filename: f.name, rows: r.months[ym] }); done++; }
+    await reload(); renderAll(); toast(`${yms.length}개월 판매 자료를 등록했습니다.`);
+  } catch (err) { await reload().catch(() => {}); renderAll(); toast('올리지 못했습니다: ' + err.message); }
+};
 $('#sFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || !upYM) return;
   const cid = scopeCenter(), ym = upYM;
