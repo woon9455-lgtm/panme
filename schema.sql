@@ -67,3 +67,25 @@ CREATE TABLE IF NOT EXISTS members (
   status TEXT NOT NULL DEFAULT 'pending',   -- pending | active | stopped
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+-- 답례품 구성: snacks = 과자 목록(본사 공용, 개당금액 unit = 올림((매입금액+배송비) ÷ 입수량))
+-- gifts = 센터·코드별 구성. params = 비율·단가 입력값(JSON), items = [{s: 과자 id, q: 수량}]. 서버가 처음 실행될 때 없으면 자동으로 만듦.
+CREATE TABLE IF NOT EXISTS snacks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  maker TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL,
+  buy REAL NOT NULL DEFAULT 0,
+  ship REAL NOT NULL DEFAULT 0,
+  per REAL NOT NULL DEFAULT 1,
+  unit REAL NOT NULL DEFAULT 0,
+  seq INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS gifts (
+  center_id INTEGER NOT NULL,
+  code TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  seq INTEGER NOT NULL DEFAULT 0,
+  params TEXT NOT NULL DEFAULT '{}',
+  items TEXT NOT NULL DEFAULT '[]',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (center_id, code)
+);
