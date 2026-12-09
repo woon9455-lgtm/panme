@@ -18,5 +18,5 @@
 ## 구조
 
 - `index.html`: 화면 전체
-- `functions/api/[[path]].js`: `/api/*` 서버 (로그인, 세션, 상품, 판매, 센터관리). 판매는 처음에 한꺼번에 받지 않고 `/api/sales?center=- `functions/api/[[path]].js`: `/api/*` 서버 (로그인, 세션, 상품, 판매, 센터관리)from=- `functions/api/[[path]].js`: `/api/*` 서버 (로그인, 세션, 상품, 판매, 센터관리)to=` 로 화면에서 고른 기간만 받음
+- `functions/api/[[path]].js`: `/api/*` 서버 (로그인, 세션, 상품, 판매, 센터관리). 판매는 처음에 한꺼번에 받지 않고 `/api/sales?center=…&from=YYYY-MM&to=YYYY-MM` 로 화면에서 고른 기간만 받음
 - `schema.sql`: D1 테이블 (members 표는 없으면 서버가 처음 실행될 때 자동으로 만듦)
