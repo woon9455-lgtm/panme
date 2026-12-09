@@ -19,7 +19,7 @@
 
 - `index.html`: 화면 전체
 - `functions/api/[[path]].js`: `/api/*` 서버 (로그인, 세션, 상품, 판매, 센터관리)
-- `schema.sql`: D1 테이블 (members·snacks·gifts 표는 없으면 서버가 처음 실행될 때 자동으로 만듦)
+- `schema.sql`: D1 테이블 (members 표는 없으면 서버가 처음 실행될 때 자동으로 만듦)
 
 ## 답례품 구성
 
