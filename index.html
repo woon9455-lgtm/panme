@@ -298,6 +298,24 @@ th.ck,td.ck{width:38px;text-align:center;padding-left:8px;padding-right:4px}td.c
 .gsum{border:1px solid color-mix(in srgb,var(--blue) 40%,var(--line));border-top:3px solid var(--blue);padding:12px 14px;display:grid;gap:2px}.gsum span{font-size:13px;color:var(--sub);font-weight:600}.gsum strong{font-size:26px;color:var(--blue);font-variant-numeric:tabular-nums}.gsum small{color:var(--sub);font-size:12.5px}
 #gPickDlg .gpick{border-top:0}#gPickDlg .gres{max-height:55vh}
 @media(max-width:1280px){.gla,.gld{grid-template-columns:minmax(0,1fr)}.gside,.gside2{position:static}}
+/* 구성 고치기: 목록 비율 시안 */
+.gi .sn{display:none}
+.gw.lw-m{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.gw.lw-l{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.gw.lw-m .gitems,.gw.lw-l .gitems{max-height:calc(100vh - 200px)}
+.gw.lw-m .gi,.gw.lw-l .gi{grid-template-columns:72px minmax(0,1fr) auto;padding:10px 14px}.gw.lw-m .gi img,.gw.lw-m .gi .ph,.gw.lw-l .gi img,.gw.lw-l .gi .ph{width:72px;height:72px;grid-row:span 3}
+.gw.lw-m .gi .nm,.gw.lw-l .gi .nm{font-size:13.5px;color:var(--ink)}
+.gw.lw-l .gi .sn,.gw.lw-m .gi .sn{display:block;grid-column:2/4;font-size:12px;color:var(--sub);line-height:1.4;white-space:normal}
+.gw.lw-m .gd .gk,.gw.lw-l .gd .gk{grid-template-columns:repeat(3,minmax(0,1fr))}
+.gw.lw-m .gcols,.gw.lw-l .gcols,.gw.lw-m .gla,.gw.lw-l .gla,.gw.lw-m .gld,.gw.lw-l .gld{grid-template-columns:minmax(0,1fr)}.gw.lw-m .gside,.gw.lw-l .gside,.gw.lw-m .gside2,.gw.lw-l .gside2{position:static}
+.gw.lw-l .gtiles{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.gw.lw-top{grid-template-columns:minmax(0,1fr)}.gw.lw-top .glist{border-right:0;border-bottom:1px solid var(--line)}
+.gw.lw-top .gtools{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+.gw.lw-top .gitems{display:flex;overflow-x:auto;max-height:none;gap:0;scroll-snap-type:x proximity}
+.gw.lw-top .gi{flex:none;width:150px;grid-template-columns:1fr;grid-template-rows:auto;gap:2px;border-bottom:0;border-right:1px solid var(--line);padding:10px;scroll-snap-align:start}
+.gw.lw-top .gi img,.gw.lw-top .gi .ph{width:100%;height:110px;grid-row:auto}.gw.lw-top .gi .pr{text-align:left}.gw.lw-top .gi .nm{grid-column:1}
+.gw.lw-top .gi.on{box-shadow:inset 0 -3px 0 var(--blue)}
+.glay .seg{flex-wrap:wrap}.glay .seg button{white-space:nowrap}
+.gw.lw-m .gsn.big td.w,.gw.lw-m .gsn.big th:nth-child(6),.gw.lw-l .gsn.big td.w,.gw.lw-l .gsn.big th:nth-child(6),.gw.lw-l .gsn td.u,.gw.lw-l .gsn.big th:nth-child(3){display:none}
 /* 답례품 구성 보기 시안 */
 .gvt select{height:40px}
 .gv1 td,.gv1 th{white-space:nowrap}.gv1 td.l{white-space:normal;min-width:180px}
@@ -315,20 +333,25 @@ th.ck,td.ck{width:38px;text-align:center;padding-left:8px;padding-right:4px}td.c
 .gvc-p{display:flex;align-items:baseline;justify-content:space-between}.gvc-p strong{font-size:20px;font-variant-numeric:tabular-nums}.gvc-p small{font-size:12px;margin-left:1px}.gvc-p span{font-size:12.5px}
 .gvc-m{display:flex;gap:10px;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
 .gvc-s{font-size:12px;color:var(--sub);line-height:1.45;border-top:1px dashed var(--line);padding-top:6px}
-.gvm{max-height:calc(100vh - 150px);overflow:auto}
-.gv3{width:auto}.gv3 th,.gv3 td{padding:5px 8px;font-size:12.5px;border:1px solid var(--line);white-space:nowrap}
-.gv3 .st{position:sticky;left:0;z-index:1;background:var(--panel);text-align:left;min-width:220px;max-width:260px;white-space:normal}
-.gv3 thead th{position:sticky;top:0;z-index:2}.gv3 thead .st{z-index:3}
-.gv3 thead tr.k th{position:static;background:var(--soft);color:var(--ink);font-weight:600}.gv3 thead tr.k .st{position:sticky;left:0}
-.gv3 th.cd{min-width:62px}.lnk{border:0;background:none;color:var(--blue);font-weight:800;cursor:pointer;padding:0}
-.gv3 td.q{background:var(--blue-soft);color:var(--blue);font-weight:800;text-align:center}
-.gv3 tbody tr:hover td{outline:1px solid color-mix(in srgb,var(--blue) 30%,transparent)}
+.gv3w{display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);border-top:1px solid var(--line)}
+.gv3l{border-right:1px solid var(--line);max-height:calc(100vh - 150px);overflow:auto}
+.gv3r{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:8px 14px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;cursor:pointer}
+.gv3r:hover{background:var(--soft)}.gv3r.on{background:var(--blue-soft);box-shadow:inset 3px 0 0 var(--blue)}
+.gv3r img,.gv3r .ph{width:64px;height:64px;object-fit:cover;margin:0;font-size:9px}
+.gv3r small{display:block;color:var(--sub);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gv3r .p{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.gv3r .p small{font-weight:600;font-size:11.5px}
+.gv3p{padding:18px 22px;display:grid;gap:12px;align-content:start;position:sticky;top:70px}
+.gv3img img,.gv3img .ph{width:100%;max-width:420px;height:280px;object-fit:contain;background:#fff;border:1px solid var(--line);margin:0}
+.gv3n{margin:0;font-size:20px}
+.gv3k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.gv3k>div{border:1px solid var(--line);padding:8px 12px}.gv3k span{display:block;font-size:12px;color:var(--sub);font-weight:600}.gv3k strong{font-size:18px;font-variant-numeric:tabular-nums}.gv3k strong.b{color:var(--blue)}.gv3k small{font-size:12px;color:var(--sub)}
+.gv3t td,.gv3t th{padding:7px 10px;font-size:13.5px;border-bottom:1px solid var(--line)}.gv3t td{text-align:right;font-variant-numeric:tabular-nums}.gv3t td.l,.gv3t th.l{text-align:left}.gv3t td.c{text-align:center}.gv3t small{display:block;color:var(--sub);font-size:11.5px}.gv3t tfoot td{background:var(--soft);font-weight:700}
 .gv4{display:grid}
-.gvl{display:grid;grid-template-columns:64px minmax(0,1fr) 48px 60px 84px;gap:12px;align-items:center;padding:10px 20px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;cursor:pointer;font-size:14px}
-.gvl:hover{background:var(--soft)}.gvl .cd{font-variant-numeric:tabular-nums}
-.gvl .nm{font-weight:600}.gvl .nm small{display:block;font-weight:400;color:var(--sub);font-size:12.5px;margin-top:2px;line-height:1.45}
-.gvl .k,.gvl .r{color:var(--sub);font-size:13px;text-align:right}.gvl strong{text-align:right;font-variant-numeric:tabular-nums}
-@media(max-width:700px){.gvl{grid-template-columns:52px minmax(0,1fr) 74px;padding:10px 12px}.gvl .k,.gvl .r{display:none}.gv2{padding:12px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.gvc>img,.gvc>.ph{height:110px}}
+.gvw{display:grid;grid-template-columns:120px minmax(0,1fr) 220px;gap:16px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line)}
+.gvw:hover{background:var(--soft)}
+.gvw>img,.gvw>.ph{width:120px;height:120px;object-fit:cover;margin:0;border:1px solid var(--line)}
+.gvw-m{display:grid;gap:8px}.gvw-n{font-size:15px}
+.gvw-p{display:grid;gap:3px;justify-items:end;text-align:right;font-size:12.5px;color:var(--sub)}.gvw-p strong{font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}.gvw-p strong small{font-size:12px;margin-left:1px}.gvw-p .btn{margin-top:4px}
+@media(max-width:900px){.gv3w{grid-template-columns:minmax(0,1fr)}.gv3l{max-height:300px;border-right:0;border-bottom:1px solid var(--line)}.gv3p{position:static}.gv3k{grid-template-columns:repeat(2,minmax(0,1fr))}.gvw{grid-template-columns:84px minmax(0,1fr);padding:12px}.gvw>img,.gvw>.ph{width:84px;height:84px}.gvw-p{grid-column:1/-1;justify-items:start;text-align:left}}
+@media(max-width:700px){.gv2{padding:12px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.gvc>img,.gvc>.ph{height:110px}}
 </style>
 </head>
 <body>
@@ -501,12 +524,12 @@ th.ck,td.ck{width:38px;text-align:center;padding-left:8px;padding-right:4px}td.c
 
 <!-- 답례품 구성 보기 시안 3 -->
 <section id="v-gv3" class="hidden">
-  <div class="card"><div class="card-h"><h2>구성3 · 코드×과자 비교표 <span class="pill warn">시안</span></h2><span class="hint gvi"></span></div><div class="gvb"></div></div>
+  <div class="card"><div class="card-h"><h2>구성3 · 사진 목록 + 미리보기 <span class="pill warn">시안</span></h2><span class="hint gvi"></span></div><div class="gvb"></div></div>
 </section>
 
 <!-- 답례품 구성 보기 시안 4 -->
 <section id="v-gv4" class="hidden">
-  <div class="card"><div class="card-h"><h2>구성4 · 한 줄 목록 <span class="pill warn">시안</span></h2><span class="hint gvi"></span></div><div class="gvb"></div></div>
+  <div class="card"><div class="card-h"><h2>구성4 · 가로 줄 카드 <span class="pill warn">시안</span></h2><span class="hint gvi"></span></div><div class="gvb"></div></div>
 </section>
 </main>
 </div>
@@ -1436,27 +1459,31 @@ function renderGift() {
   $('#gInfo').textContent = `${scopeLabel()} · 코드 ${won(GF.gifts.length)}개 · 과자 ${won(GF.snacks.length)}종`;
   const codes = new Set(GF.gifts.map(g => g.code));
   const opts = Object.values(S.products).filter(p => !codes.has(p.code)).map(p => `<option value="${esc(p.code)}">${esc(p.name)}</option>`).join('');
-  b.innerHTML = `<div class="gw"><div class="glist">
+  b.innerHTML = `<div class="gw lw-${GF.lw}"><div class="glist">
     <div class="gtools"><input type="search" id="gQ" placeholder="코드·상품명 검색" value="${esc(GF.q)}">
       <div class="bar"><input type="text" id="gNew" list="gNewL" placeholder="새 코드 (상품관리 코드 고르기)"><datalist id="gNewL">${opts}</datalist><button class="btn sm pri" id="gAdd">+ 추가</button></div></div>
     <div class="gitems" id="gItems"></div></div>
     <div class="gd" id="gDetail"></div></div>`;
   renderGiftList(); renderGiftDetail();
+  if (GF.lw === 'top') $('#gItems .gi.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 function renderGiftList() {
   const q = GF.q.trim().toLowerCase(), el = $('#gItems'); if (!el) return;
   const list = GF.gifts.filter(g => !q || (g.code + ' ' + g.name).toLowerCase().includes(q));
   el.innerHTML = list.length ? list.map(g => { const c = gCalc(g);
-    return `<button class="gi ${g.code === GF.sel ? 'on' : ''}" data-g="${esc(g.code)}">${gPic(gImg(g.code))}<b>${esc(g.code)}</b><span class="pr">${won(c.seller)}<small>${c.kinds}종 · ${pct(c.rate)}</small></span><span class="nm">${esc(g.name || '–')}</span></button>`; }).join('')
+    return `<button class="gi ${g.code === GF.sel ? 'on' : ''}" data-g="${esc(g.code)}">${gPic(gImg(g.code))}<b>${esc(g.code)}</b><span class="pr">${won(c.seller)}<small>${c.kinds}종 · ${pct(c.rate)}</small></span><span class="nm">${esc(g.name || '–')}</span><span class="sn">${gvSnackTxt(g, 5)}</span></button>`; }).join('')
     : `<div class="empty" style="padding:30px 14px">${GF.gifts.length ? '검색 결과가 없어요' : '<strong>아직 구성이 없어요</strong>위에서 코드를 추가하거나 답례점검 엑셀을 넣어주세요.'}</div>`;
 }
 // 편집 화면 레이아웃: 기본 + 시안 A~D (구성은 크게, 과자 담기는 작게). 고른 것은 이 브라우저에 기억
 const GLAY = [['base', '기본'], ['a', 'A 오른쪽 좁은 과자 고르기'], ['b', 'B 구성 타일 + 아래 검색바'], ['c', 'C 과자 담기 창'], ['d', 'D 원가는 옆에 작게']];
 GF.lay = localStorage.getItem('cs.glay') || 'base';
+// 왼쪽 제품 목록 비율: 좁게(기본) · 반반 · 목록 크게 · 위쪽 사진 줄
+const GLW = [['s', '목록 좁게'], ['m', '반반'], ['l', '목록 크게'], ['top', '위쪽 사진 줄']];
+GF.lw = localStorage.getItem('cs.glw') || 's';
 function renderGiftDetail() {
   const el = $('#gDetail'); if (!el) return;
   const g = GF.gifts.find(x => x.code === GF.sel);
-  const laySeg = `<div class="glay"><span class="hint">편집 화면 시안</span><div class="seg">${GLAY.map(([k, l]) => `<button type="button" data-lay="${k}" class="${GF.lay === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
+  const laySeg = `<div class="glay"><span class="hint">편집 화면 시안</span><div class="seg">${GLAY.map(([k, l]) => `<button type="button" data-lay="${k}" class="${GF.lay === k ? 'on' : ''}">${l}</button>`).join('')}</div><span class="hint">목록 비율</span><div class="seg">${GLW.map(([k, l]) => `<button type="button" data-lw="${k}" class="${GF.lw === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
   if (!g) { el.innerHTML = laySeg + `<div class="empty"><strong>왼쪽에서 코드를 골라주세요</strong>${GF.snacks.length ? '' : '과자 목록이 비어 있어요. 본사가 "답례점검 엑셀 넣기"로 과자 탭을 먼저 올려야 과자를 고를 수 있어요.'}</div>`; return; }
   const c = gCalc(g), p = c.p, L = GF.lay;
   const inp = (k, pc) => `<input type="number" step="${pc ? '0.1' : '1'}" data-p="${k}" value="${pc ? +(p[k] * 100).toFixed(2) : p[k]}" aria-label="${k}">${pc ? '<span class="muted"> %</span>' : ''}`;
@@ -1530,6 +1557,7 @@ function gAddSnack(id) { const g = gCur(); if (!g) return; const it = g.items.fi
 $('#v-gift').addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.g != null) { GF.sel = t.dataset.g; GF.sq = ''; GF.hl = 0; GF.back = ''; renderGiftList(); renderGiftDetail(); return; }
+  if (t.dataset.lw) { GF.lw = t.dataset.lw; localStorage.setItem('cs.glw', GF.lw); renderGift(); return; }
   if (t.dataset.lay) { GF.lay = t.dataset.lay; localStorage.setItem('cs.glay', GF.lay); GF.sq = ''; GF.hl = 0; renderGiftDetail(); return; }
   if (t.id === 'gBack') { location.hash = '#' + GF.back; return; }
   if (t.id === 'gOpenPick') { $('#gPickDlg').showModal(); $('#gSq')?.focus(); return; }
@@ -1645,8 +1673,8 @@ $('#gFile').onchange = async e => {
 
 /* ---------- 답례품 구성 보기 시안 (구성1~4, 비교용 임시 메뉴) ---------- */
 // 1 표 리스트+펼치기 · 2 카드 · 3 코드×과자 비교표 · 4 한 줄 목록. 고치기는 코드를 눌러 '답례품 구성' 화면에서
-const GVS = { gv1: '표 리스트', gv2: '카드', gv3: '코드×과자 비교표', gv4: '한 줄 목록' };
-let GV = { q: '', snack: '', sort: 'seq', open: new Set() };
+const GVS = { gv1: '표 리스트', gv2: '카드', gv3: '사진 목록 + 미리보기', gv4: '가로 줄 카드' };
+let GV = { q: '', snack: '', sort: 'seq', open: new Set(), pick: '' };
 const gvSorts = [['seq', '순번'], ['code', '코드'], ['seller-', '셀러제공가 높은순'], ['seller', '셀러제공가 낮은순'], ['rate', '이익율 낮은순'], ['kinds-', '종수 많은순']];
 function gvList() {
   const q = GV.q.trim().toLowerCase(), sn = GV.snack;
@@ -1671,7 +1699,6 @@ function renderGv(v) {
     <span class="hint grow">시안 비교용 화면이에요. 코드를 누르면 '답례품 구성'에서 고칠 수 있어요.</span></div>`;
   if (!L.length) { b.innerHTML = tools + `<div class="empty"><strong>${GF.gifts.length ? '조건에 맞는 코드가 없어요' : '아직 구성이 없어요'}</strong></div>`; return; }
   b.innerHTML = tools + ({ gv1: gv1, gv2: gv2, gv3: gv3, gv4: gv4 })[v](L, used);
-  if (v === 'gv3') rail(b.querySelector('.gvm'));
 }
 // 1) 표 리스트: 한 줄에 숫자를 다 보고, 줄을 누르면 그 아래에 구성 과자가 펼쳐짐
 function gv1(L) {
@@ -1690,25 +1717,30 @@ function gv2(L) {
     <div class="gvc-m"><span>원가 ${won(c.cost)}</span><span>공급가 ${won(c.supply)}</span></div>
     <div class="gvc-s">${gvSnackTxt(g, 6)}</div></div></button>`).join('')}</div>`;
 }
-// 3) 코드×과자 비교표: 줄 = 이 코드들에 쓰인 과자(많이 쓰인 순), 칸 = 수량. 어떤 과자가 어디에 들어갔는지 한눈에
+// 3) 사진 목록 + 오른쪽 미리보기: 왼쪽 줄을 누르면 오른쪽에 사진·숫자·구성 과자가 크게
 function gv3(L) {
-  const cnt = {}; for (const { g } of L) for (const i of g.items) cnt[i.s] = (cnt[i.s] || 0) + 1;
-  const rows = Object.keys(cnt).map(Number).filter(id => GF.byId[id]).sort((a, b) => cnt[b] - cnt[a] || GF.byId[a].name.localeCompare(GF.byId[b].name, 'ko'));
-  const q = L.map(({ g }) => Object.fromEntries(g.items.map(i => [i.s, i.q])));
-  return `<div class="tw gvm"><table class="gv3"><thead><tr><th class="st">과자 \\ 코드</th><th>단가</th><th>쓰인 곳</th>${L.map(({ g }) => `<th class="cd" title="${esc(g.name)}"><button class="lnk" data-gvedit="${esc(g.code)}">${esc(g.code)}</button></th>`).join('')}</tr>
-    <tr class="k"><th class="st">셀러제공가</th><th></th><th></th>${L.map(({ c }) => `<th>${won(c.seller)}</th>`).join('')}</tr>
-    <tr class="k"><th class="st">이익율</th><th></th><th></th>${L.map(({ c }) => `<th>${pct(c.rate)}</th>`).join('')}</tr>
-    <tr class="k"><th class="st">구성</th><th></th><th></th>${L.map(({ c }) => `<th>${c.kinds}종</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(id => { const s = GF.byId[id]; return `<tr><td class="st l">${esc(s.name)}</td><td>${won(s.unit)}</td><td class="c">${cnt[id]}</td>${q.map(m => m[id] ? `<td class="q">${m[id]}</td>` : '<td></td>').join('')}</tr>`; }).join('')}</tbody></table></div>`;
+  if (!L.some(x => x.g.code === GV.pick)) GV.pick = L[0].g.code;
+  const { g, c } = L.find(x => x.g.code === GV.pick);
+  return `<div class="gv3w"><div class="gv3l">${L.map(({ g: x, c: y }) => `<button class="gv3r ${x.code === GV.pick ? 'on' : ''}" data-gvpick="${esc(x.code)}">${gPic(gImg(x.code))}<span><b>${esc(x.code)}</b><small>${esc(x.name || '–')}</small></span><span class="p">${won(y.seller)}<small>${y.kinds}종 · ${pct(y.rate)}</small></span></button>`).join('')}</div>
+    <div class="gv3p"><div class="gv3img">${gPic(gImg(g.code))}</div>
+      <div class="bar" style="gap:8px"><span class="pill info">${esc(g.code)}</span><span class="hint">순번 ${g.seq || '–'}</span><span style="flex:1"></span>${gvEdit(g.code)}</div>
+      <h3 class="gv3n">${esc(g.name || '–')}</h3>
+      <div class="gv3k"><div><span>셀러제공가</span><strong class="b">${won(c.seller)}</strong></div><div><span>센터 이익</span><strong>${won(c.profit)} <small>${pct(c.rate)}</small></strong></div><div><span>원가</span><strong>${won(c.cost)}</strong></div><div><span>센터 공급가</span><strong>${won(c.supply)}</strong></div></div>
+      <table class="gv3t"><thead><tr><th class="l">구성 과자 ${c.kinds}종 ${won(c.qty)}개</th><th>단가</th><th>수량</th><th>금액</th></tr></thead><tbody>${g.items.map(i => { const s = GF.byId[i.s]; return s ? `<tr><td class="l">${esc(s.name)}<small>${esc(s.maker)}</small></td><td>${won(s.unit)}</td><td class="c">${i.q}</td><td><b>${won(s.unit * i.q)}</b></td></tr>` : ''; }).join('')}</tbody>
+      <tfoot><tr><td class="l">과자 합계</td><td></td><td class="c">${won(c.qty)}</td><td><b>${won(c.amt)}</b></td></tr></tfoot></table></div></div>`;
 }
-// 4) 한 줄 목록: 코드·이름·과자 이름을 글로 읽기. 많이 보고 빨리 훑기
+// 4) 가로 줄 카드: 사진 크게 + 구성 과자 칩(수량) + 오른쪽 가격 묶음
 function gv4(L) {
-  return `<div class="gv4">${L.map(({ g, c }) => `<button class="gvl" data-gvedit="${esc(g.code)}"><b class="cd">${esc(g.code)}</b><span class="nm">${esc(g.name || '–')}<small>${gvSnackTxt(g)}</small></span><span class="k">${c.kinds}종</span><span class="r">${pct(c.rate)}</span><strong>${won(c.seller)}</strong></button>`).join('')}</div>`;
+  return `<div class="gv4">${L.map(({ g, c }) => `<div class="gvw">${gPic(gImg(g.code))}
+    <div class="gvw-m"><div class="bar" style="gap:8px"><span class="pill info">${esc(g.code)}</span><b class="gvw-n">${esc(g.name || '–')}</b></div>
+      <div class="gvchips">${g.items.map(i => { const s = GF.byId[i.s]; return s ? `<span>${esc(s.name)} <b>×${i.q}</b></span>` : ''; }).join('')}</div></div>
+    <div class="gvw-p"><strong>${won(c.seller)}<small>원</small></strong><span>${c.kinds}종 ${won(c.qty)}개 · 이익율 <b class="${c.rate >= 0 ? 'pos' : 'neg'}">${pct(c.rate)}</b></span><span>원가 ${won(c.cost)} · 공급가 ${won(c.supply)}</span>${gvEdit(g.code)}</div></div>`).join('')}</div>`;
 }
 for (const v of Object.keys(GVS)) {
   const sec = $('#v-' + v);
   sec.addEventListener('click', e => {
     const ed = e.target.closest('[data-gvedit]'); if (ed) { GF.sel = ed.dataset.gvedit; GF.sq = ''; GF.back = v; location.hash = '#gift'; setTimeout(() => window.scrollTo(0, 0)); return; }
+    const pk = e.target.closest('[data-gvpick]'); if (pk) { GV.pick = pk.dataset.gvpick; renderGv(v); return; }
     const tr = e.target.closest('[data-gvopen]'); if (tr) { const k = tr.dataset.gvopen; GV.open.has(k) ? GV.open.delete(k) : GV.open.add(k); renderGv(v); }
   });
   sec.addEventListener('input', e => { const k = e.target.dataset.gv; if (k !== 'q') return; GV.q = e.target.value; const pos = e.target.selectionStart; renderGv(v); const t = sec.querySelector('[data-gv="q"]'); t.focus(); t.setSelectionRange(pos, pos); });
