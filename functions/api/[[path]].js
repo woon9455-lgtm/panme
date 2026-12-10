@@ -1,3 +1,4 @@
+import SNACKS from '../../data/snacks.json';
 // 센터 판매현황 API (Cloudflare Pages Functions + D1)
 // 바인딩: DB (D1). 본사 관리자 계정은 처음 접속할 때 화면에서 만들고 settings 표에 저장됩니다.
 
@@ -24,6 +25,22 @@ async function batch(db, stmts) { for (let i = 0; i < stmts.length; i += 90) awa
 // centers 표의 login/pw_hash/salt 열은 예전 구조의 흔적이라 'c:<id>' 같은 자리표시만 씀.
 const PRESET = [['위플기프트', '선물', ['과자선물 - 나무1', '과자선물 - 나무2']],
   ['위플기프트', '답례', ['과자답례 - 지메1', '과자답례 - 지메2', '과자답례 - 나무1', '과자답례 - 나무2', '과자답례 - 나무3', '과자답례 - 나무4', '과자답례 - 사닥1', '과자답례 - 사닥2', '과자답례 - 슈가', '과자답례 - 판다', '행사답례 - 나무1', '행사답례 - 지메1', '셀프포장 - P1']]];
+// 과자 목록 저장: 같은 이름은 나온 순서(첫째, 둘째…)끼리 맞춰서 id를 유지하고, 구성에 쓰이지 않는 옛 과자만 지움
+async function saveSnacks(db, rows) {
+  const old = (await db.prepare('SELECT id, name FROM snacks ORDER BY seq, id').all()).results, byName = {};
+  for (const o of old) (byName[o.name] ||= []).push(o.id);
+  const used = new Set();
+  for (const g of (await db.prepare('SELECT items FROM gifts').all()).results) for (const i of JSON.parse(g.items || '[]')) used.add(i.s);
+  const upd = db.prepare('UPDATE snacks SET maker = ?, name = ?, buy = ?, ship = ?, per = ?, unit = ?, seq = ? WHERE id = ?');
+  const ins = db.prepare('INSERT INTO snacks (maker, name, buy, ship, per, unit, seq) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const keep = new Set(), stmts = [], seen = {};
+  rows.forEach((r, i) => { const n = seen[r.name] = (seen[r.name] || 0) + 1, id = (byName[r.name] || [])[n - 1], unit = Math.ceil((r.buy + r.ship) / r.per);
+    if (id) { keep.add(id); stmts.push(upd.bind(r.maker, r.name, r.buy, r.ship, r.per, unit, i, id)); } else stmts.push(ins.bind(r.maker, r.name, r.buy, r.ship, r.per, unit, i)); });
+  const del = db.prepare('DELETE FROM snacks WHERE id = ?'), gone = old.filter(o => !keep.has(o.id));
+  stmts.push(...gone.filter(o => !used.has(o.id)).map(o => del.bind(o.id)));
+  await batch(db, stmts);
+  return { saved: rows.length, kept: gone.filter(o => used.has(o.id)).length };
+}
 let migrated = false;
 async function migrate(env) {
   if (migrated) return;
@@ -73,6 +90,11 @@ async function migrate(env) {
     buy REAL NOT NULL DEFAULT 0, ship REAL NOT NULL DEFAULT 0, per REAL NOT NULL DEFAULT 1, unit REAL NOT NULL DEFAULT 0, seq INTEGER NOT NULL DEFAULT 0)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS gifts (center_id INTEGER NOT NULL, code TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', seq INTEGER NOT NULL DEFAULT 0,
     params TEXT NOT NULL DEFAULT '{}', items TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (center_id, code))`)]);
+  // 한 번만: 답례점검 엑셀 '과자' 탭의 과자 목록 넣기 (data/snacks.json)
+  if (!await db.prepare("SELECT 1 FROM settings WHERE key = 'snacks_seed_v'").first()) {
+    await saveSnacks(db, SNACKS);
+    await db.prepare("INSERT INTO settings (key, value) VALUES ('snacks_seed_v', '1') ON CONFLICT(key) DO UPDATE SET value = '1'").run();
+  }
   migrated = true;
 }
 async function whoami(env, req) {
@@ -272,19 +294,8 @@ export async function onRequest(ctx) {
       if (!me.admin) return err('과자 목록은 본사 관리자만 바꿀 수 있습니다.', 403);
       const rows = (Array.isArray(body.items) ? body.items : []).slice(0, 5000).map(r => ({ maker: str(r.maker, 80), name: str(r.name, 200), buy: num(r.buy), ship: num(r.ship), per: num(r.per) || 1 })).filter(r => r.name);
       if (!rows.length) return err('과자 목록이 비어 있습니다.');
-      const old = (await env.DB.prepare('SELECT id, name FROM snacks ORDER BY seq, id').all()).results, byName = {};
-      for (const o of old) (byName[o.name] ||= []).push(o.id);
-      const used = new Set();
-      for (const g of (await env.DB.prepare('SELECT items FROM gifts').all()).results) for (const i of JSON.parse(g.items || '[]')) used.add(i.s);
-      const upd = env.DB.prepare('UPDATE snacks SET maker = ?, name = ?, buy = ?, ship = ?, per = ?, unit = ?, seq = ? WHERE id = ?');
-      const ins = env.DB.prepare('INSERT INTO snacks (maker, name, buy, ship, per, unit, seq) VALUES (?, ?, ?, ?, ?, ?, ?)');
-      const keep = new Set(), stmts = [], seen = {};
-      rows.forEach((r, i) => { const n = seen[r.name] = (seen[r.name] || 0) + 1, id = (byName[r.name] || [])[n - 1], unit = Math.ceil((r.buy + r.ship) / r.per);
-        if (id) { keep.add(id); stmts.push(upd.bind(r.maker, r.name, r.buy, r.ship, r.per, unit, i, id)); } else stmts.push(ins.bind(r.maker, r.name, r.buy, r.ship, r.per, unit, i)); });
-      const del = env.DB.prepare('DELETE FROM snacks WHERE id = ?'), gone = old.filter(o => !keep.has(o.id));
-      stmts.push(...gone.filter(o => !used.has(o.id)).map(o => del.bind(o.id)));
-      await batch(env.DB, stmts);
-      return json({ ok: true, saved: rows.length, kept: gone.filter(o => used.has(o.id)).length });
+      const r = await saveSnacks(env.DB, rows);
+      return json({ ok: true, ...r });
     }
 
     /* ---------- 본사 전용 ---------- */
