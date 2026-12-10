@@ -599,7 +599,7 @@ let ui = { unit: 'month', from: '', to: '', focus: '', q: '', page: 1, pq: '', p
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3200); }
 function pickSheets(tables) { return new Promise(r => { const d = $('#pickS');
-  $('#pickB').innerHTML = tables.map((t, i) => `<label class="sheetopt"><input type="checkbox" value="${i}" ${i ? '' : 'checked'}> <b>${esc(String(t.rows.sheet).trim())}</b> <span class="muted">상품 ${won(t.n)}개</span></label>`).join('');
+  $('#pickB').innerHTML = tables.map((t, i) => `<label class="sheetopt"><input type="checkbox" value="${i}" ${(tables.some(x => x.ck) ? t.ck && tables.find(x => x.ck) === t : !i) ? 'checked' : ''}> <b>${esc(String(t.rows.sheet).trim())}</b> <span class="muted">상품 ${won(t.n)}개${t.ck ? ' · 센터 점검표 (부자재·부업비 읽음)' : ''}</span></label>`).join('');
   d.returnValue = ''; d.onclose = () => { const sel = [...d.querySelectorAll('#pickB input:checked')].map(x => tables[+x.value]); r(d.returnValue === 'yes' && sel.length ? sel : null); }; d.showModal(); }); }
 function ask(title, body, yes = '확인') { return new Promise(r => { const d = $('#ask'); $('#askT').textContent = title; $('#askB').textContent = body; $('#askY').textContent = yes; d.returnValue = ''; d.onclose = () => r(d.returnValue === 'yes'); d.showModal(); }); }
 async function api(path, method = 'GET', body) {
@@ -1121,9 +1121,9 @@ $('#pFile').onchange = async e => {
     const codeRe = PCOLS.find(c => c[0] === 'code')[1], tables = [];
     for (let rows of grid(await readFile(f))) {
       const sw = t => { t.sheet = rows.sheet; rows = t; };
-      let t = checkTable(rows), H = null; if (t) sw(t); else { H = findHeader(rows, [codeRe]); if (!H && (t = untranspose(rows))) sw(t); }
+      let t = checkTable(rows), H = null, ck = !!t; if (t) sw(t); else { H = findHeader(rows, [codeRe]); if (!H && (t = untranspose(rows))) sw(t); }
       H = H || findHeader(rows, [codeRe]); if (!H) continue;
-      const ci = H.idx[0], n = rows.slice(H.i + 1).filter(r => String(r[ci] ?? '').trim()).length; if (n) tables.push({ rows, H, n });
+      const ci = H.idx[0], n = rows.slice(H.i + 1).filter(r => String(r[ci] ?? '').trim()).length; if (n) tables.push({ rows, H, n, ck });
     }
     // 시트가 여러 개면 어느 시트를 넣을지 고르기
     const pick = tables.length > 1 ? await pickSheets(tables) : tables; if (!pick) return;
@@ -1146,6 +1146,8 @@ $('#pFile').onchange = async e => {
         const p = cur ? { code, name: cur.name, img: cur.img, pkg: cur.pkg, comp: cur.comp, fee: num(cur.fee), work: cur.work, box: num(cur.box), ship: num(cur.ship), pay: cur.pay, supply: cur.supply, settle: cur.settle } : { code, name: '', img: '', pkg: 0, comp: 0, fee: 0, work: 0, box: 0, ship: 0, pay: 0, supply: 0, settle: 0 };
         for (const [k] of map) { if (k === 'code' || k === 'center') continue; const v = o[k] ?? ''; p[k] = k === 'name' ? String(v).trim() : k === 'img' ? (String(v).match(URL_RE) || [''])[0] : num(v); }  // 빈 칸은 빈 값(0)으로 저장
         if (cc.length) p.cat = catVal(r, cc);
+        // 파일에 실부업비 열이 없으면 실부업비 = 시스템부업비의 80% (비어 있거나 전에 자동으로 넣은 80% 값일 때만 바꿈, 직접 고친 값은 그대로)
+        if (map.some(m => m[0] === 'work') && !map.some(m => m[0] === 'pay') && (!cur || !num(cur.pay) || Math.abs(num(cur.pay) - num(cur.work) * 0.8) < 0.01)) p.pay = Math.round(num(p.work) * 80) / 100;
         if (!p.img && S.images[code]) p.img = S.images[code]; if (!p.name) p.name = code;
         (groups[cid] ||= []).push(p);
         }
