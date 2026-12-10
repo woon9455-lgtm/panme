@@ -279,6 +279,25 @@ th.ck,td.ck{width:38px;text-align:center;padding-left:8px;padding-right:4px}td.c
 @media(max-width:1280px){.gk{grid-template-columns:repeat(3,minmax(0,1fr))}.gcols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.gsn td.u{display:none}.gsn td{padding:6px 4px}.gsn td.n{word-break:break-all}.qty button{width:24px}.qty input{width:30px}.gd{padding:14px 12px}.ghead img,.ghead .ph{width:64px;height:64px}.gcost input{width:58px}}
 @media(max-width:860px){.gw{grid-template-columns:minmax(0,1fr)}.glist{border-right:0;border-bottom:1px solid var(--line)}.gitems{max-height:260px}.gk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.glay{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.glay .seg button{padding:5px 11px;font-size:12.5px;min-height:30px}
+.gsn.big td{padding:9px 10px;font-size:14px}.gsn.big th{font-size:12px}.gsn.big th.l{text-align:left}
+.gsn td.w{width:110px;position:relative;font-size:12px;color:var(--sub)}.gsn td.w i{position:absolute;left:8px;bottom:6px;height:3px;width:calc(var(--w) * .9);max-width:90px;background:var(--blue);opacity:.5}
+.gla{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.gside{position:sticky;top:80px}.gside .gpick{border-top:0}
+.gres.list{grid-template-columns:1fr;max-height:calc(100vh - 330px)}.gres.list button{padding:6px 9px}
+.gfold>summary{cursor:pointer;padding:10px 12px;font-weight:700;font-size:14px;background:var(--soft)}.gfold[open]>summary{border-bottom:1px solid var(--line)}.gfold>.gbox{border:0}
+.gtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;padding:12px}
+.gtile{position:relative;border:1px solid var(--line);padding:10px 12px;display:grid;gap:4px;background:var(--panel)}.gtile .gx{position:absolute;top:4px;right:4px}
+.gtile b{font-size:14px;line-height:1.35;padding-right:20px}.gtile .mk{font-size:11.5px;color:var(--sub)}.gtile strong{font-variant-numeric:tabular-nums}
+.gdock{position:sticky;bottom:0;z-index:5;background:var(--panel);border:1px solid var(--line);box-shadow:0 -6px 18px rgba(0,0,0,.08)}.gdock .gpick{border:0;padding:10px}
+.gres.pop{grid-template-columns:1fr;max-height:none;border:1px solid var(--line);gap:0}.gres.pop button{border:0;border-bottom:1px solid var(--line)}.gres.pop.hidden{display:none}
+.gdock .gres.pop{position:absolute;left:10px;right:10px;bottom:100%;background:var(--panel);box-shadow:0 -6px 18px rgba(0,0,0,.12)}
+.gpick.slim{border-top:0;border-bottom:1px solid var(--line);position:relative;padding:10px 12px}.gpick.slim .gres.pop{position:absolute;left:12px;right:12px;top:100%;z-index:6;background:var(--panel);box-shadow:0 8px 20px rgba(0,0,0,.12)}
+.gld{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
+.gside2{display:grid;gap:12px;position:sticky;top:80px}.gside2 .gcost td,.gside2 .gcost th{padding:3px 6px;font-size:12px}.gside2 .gcost input{height:26px;width:58px;font-size:12px}
+.gsum{border:1px solid color-mix(in srgb,var(--blue) 40%,var(--line));border-top:3px solid var(--blue);padding:12px 14px;display:grid;gap:2px}.gsum span{font-size:13px;color:var(--sub);font-weight:600}.gsum strong{font-size:26px;color:var(--blue);font-variant-numeric:tabular-nums}.gsum small{color:var(--sub);font-size:12.5px}
+#gPickDlg .gpick{border-top:0}#gPickDlg .gres{max-height:55vh}
+@media(max-width:1280px){.gla,.gld{grid-template-columns:minmax(0,1fr)}.gside,.gside2{position:static}}
 /* 답례품 구성 보기 시안 */
 .gvt select{height:40px}
 .gv1 td,.gv1 th{white-space:nowrap}.gv1 td.l{white-space:normal;min-width:180px}
@@ -1431,52 +1450,61 @@ function renderGiftList() {
     return `<button class="gi ${g.code === GF.sel ? 'on' : ''}" data-g="${esc(g.code)}">${gPic(gImg(g.code))}<b>${esc(g.code)}</b><span class="pr">${won(c.seller)}<small>${c.kinds}종 · ${pct(c.rate)}</small></span><span class="nm">${esc(g.name || '–')}</span></button>`; }).join('')
     : `<div class="empty" style="padding:30px 14px">${GF.gifts.length ? '검색 결과가 없어요' : '<strong>아직 구성이 없어요</strong>위에서 코드를 추가하거나 답례점검 엑셀을 넣어주세요.'}</div>`;
 }
+// 편집 화면 레이아웃: 기본 + 시안 A~D (구성은 크게, 과자 담기는 작게). 고른 것은 이 브라우저에 기억
+const GLAY = [['base', '기본'], ['a', 'A 오른쪽 좁은 과자 고르기'], ['b', 'B 구성 타일 + 아래 검색바'], ['c', 'C 과자 담기 창'], ['d', 'D 원가는 옆에 작게']];
+GF.lay = localStorage.getItem('cs.glay') || 'base';
 function renderGiftDetail() {
   const el = $('#gDetail'); if (!el) return;
   const g = GF.gifts.find(x => x.code === GF.sel);
-  if (!g) { el.innerHTML = `<div class="empty"><strong>왼쪽에서 코드를 골라주세요</strong>${GF.snacks.length ? '' : '과자 목록이 비어 있어요. 본사가 "답례점검 엑셀 넣기"로 과자 탭을 먼저 올려야 과자를 고를 수 있어요.'}</div>`; return; }
-  const c = gCalc(g), p = c.p;
+  const laySeg = `<div class="glay"><span class="hint">편집 화면 시안</span><div class="seg">${GLAY.map(([k, l]) => `<button type="button" data-lay="${k}" class="${GF.lay === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
+  if (!g) { el.innerHTML = laySeg + `<div class="empty"><strong>왼쪽에서 코드를 골라주세요</strong>${GF.snacks.length ? '' : '과자 목록이 비어 있어요. 본사가 "답례점검 엑셀 넣기"로 과자 탭을 먼저 올려야 과자를 고를 수 있어요.'}</div>`; return; }
+  const c = gCalc(g), p = c.p, L = GF.lay;
   const inp = (k, pc) => `<input type="number" step="${pc ? '0.1' : '1'}" data-p="${k}" value="${pc ? +(p[k] * 100).toFixed(2) : p[k]}" aria-label="${k}">${pc ? '<span class="muted"> %</span>' : ''}`;
   const row = (l, rg, k, pc, v, cls = '') => `<tr class="${cls}"><th>${l}</th><td class="rg">${rg || ''}</td><td>${k ? inp(k, pc) : ''}</td><td>${v == null ? '' : won(v)}</td></tr>`;
   const sum = (l, v, cls = 'sum', fmt = won) => `<tr class="${cls}"><th colspan="3">${l}</th><td>${fmt(v)}</td></tr>`;
-  el.innerHTML = `<div class="ghead">${gPic(gImg(g.code))}<div class="t">
-      <div class="bar"><span class="pill info">${esc(g.code)}</span><span class="hint">순번 ${g.seq || '–'}</span><span class="gsave" id="gSave"></span><span style="flex:1"></span><button class="btn sm dan" id="gDel">이 코드 삭제</button></div>
-      <input type="text" class="nm" id="gNm" value="${esc(g.name)}" placeholder="위플 상품명" aria-label="위플 상품명"></div></div>
-    <div class="gk">
+  const back = GF.back ? `<button class="btn sm" id="gBack">← 구성${GF.back.slice(2)} 목록으로</button>` : '';
+  const head = `<div class="ghead">${gPic(gImg(g.code))}<div class="t">
+      <div class="bar">${back}<span class="pill info">${esc(g.code)}</span><span class="hint">순번 ${g.seq || '–'}</span><span class="gsave" id="gSave"></span><span style="flex:1"></span><button class="btn sm dan" id="gDel">이 코드 삭제</button></div>
+      <input type="text" class="nm" id="gNm" value="${esc(g.name)}" placeholder="위플 상품명" aria-label="위플 상품명"></div></div>`;
+  const kpi = `<div class="gk">
       <div class="kpi"><span>구성</span><strong>${c.kinds}종 ${won(c.qty)}개</strong></div>
       <div class="kpi"><span>현재 부업비</span><strong>${won(c.curPay)}</strong></div>
       <div class="kpi"><span>원가 (매입+작업비)</span><strong>${won(c.cost)}</strong></div>
       <div class="kpi"><span>센터 공급가</span><strong>${won(c.supply)}</strong></div>
       <div class="kpi"><span>센터 이익</span><strong class="${c.profit >= 0 ? 'pos' : 'neg'}">${won(c.profit)} <small>${pct(c.rate)}</small></strong></div>
-      <div class="kpi main"><span>셀러제공가</span><strong>${won(c.seller)}</strong></div></div>
-    <div class="gcols">
-      <div class="gbox"><h3>원가 계산 <span class="hint">노란 칸을 고치면 바로 저장돼요</span></h3><table class="gcost"><tbody>
-        ${row('부자재 기본가', '', 'base', false, null)}
-        ${row('부자재 단가', '5% ~ 10%', 'subR', true, c.sub)}
-        ${row('과자 단가', '5% ~ 10%', 'snackR', true, c.snack)}
-        ${row('라벨+상정보', '40 ~ 100', 'label', false, p.label)}
-        ${sum('매입', c.buy)}
-        ${row('부업비 (개당)', '10 ~ 100', 'workR', false, c.work)}
-        ${row('택배포장박스', '20 ~ 300', 'box', false, p.box)}
-        ${row('배송작업비', '40 ~ 100', 'ship', false, p.ship)}
-        ${sum('작업비', c.wsum)}
-        ${sum('매입+작업비 원가', c.cost, 'big')}
-        ${row('매입원가율', '40 ~ 50%', 'costR', true, c.markup)}
-        ${sum('센터 공급가', c.supply, 'big')}
-        ${row('위플 수수료', '', 'wFee', true, c.wFee)}
-        ${sum('센터 정산액', c.settle)}
-        ${sum('센터 이익', c.profit)}
-        ${sum('센터 이익율', c.rate, 'sum', pct)}
-        ${row('PB수수료', '', 'pbFee', true, c.pb)}
-        ${sum('셀러제공가', c.seller, 'big')}
-      </tbody></table></div>
-      <div class="gbox"><h3>구성 과자 <span>${c.kinds}종 · ${won(c.qty)}개 · <b>${won(c.amt)}원</b></span></h3>
-        <div class="tw"><table class="gsn"><tbody>${g.items.map((i, n) => { const s = GF.byId[i.s];
-          return s ? `<tr><td class="i">${n + 1}</td><td class="n"><span class="mk">${esc(s.maker)}</span><br>${esc(s.name)}</td><td class="r u">${won(s.unit)}</td><td class="c"><span class="qty"><button type="button" data-dq="${n}" data-d="-1" aria-label="하나 빼기">−</button><input type="number" min="0" data-q="${n}" value="${i.q}" aria-label="수량"><button type="button" data-dq="${n}" data-d="1" aria-label="하나 더">+</button></span></td><td class="r"><b>${won(s.unit * i.q)}</b></td><td><button type="button" class="gx" data-rm="${n}" aria-label="빼기">✕</button></td></tr>`
-            : `<tr><td class="i">${n + 1}</td><td colspan="4" class="n neg">과자 목록에서 사라진 과자예요</td><td><button type="button" class="gx" data-rm="${n}" aria-label="빼기">✕</button></td></tr>`; }).join('') || '<tr><td class="muted" style="padding:18px;text-align:center">아래에서 과자를 검색해서 넣어주세요.</td></tr>'}</tbody></table></div>
-        <div class="gpick"><input type="search" id="gSq" placeholder="과자 검색: 이름이나 제조사 일부 (Enter = 첫 번째 넣기)" value="${esc(GF.sq)}" autocomplete="off">
-          <div class="mks" id="gMk"></div><div class="gres" id="gRes"></div></div>
-      </div></div>`;
+      <div class="kpi main"><span>셀러제공가</span><strong>${won(c.seller)}</strong></div></div>`;
+  const cost = `<div class="gbox"><h3>원가 계산 <span class="hint">노란 칸을 고치면 바로 저장돼요</span></h3><table class="gcost"><tbody>
+        ${row('부자재 기본가', '', 'base', false, null)}${row('부자재 단가', '5% ~ 10%', 'subR', true, c.sub)}${row('과자 단가', '5% ~ 10%', 'snackR', true, c.snack)}${row('라벨+상정보', '40 ~ 100', 'label', false, p.label)}
+        ${sum('매입', c.buy)}${row('부업비 (개당)', '10 ~ 100', 'workR', false, c.work)}${row('택배포장박스', '20 ~ 300', 'box', false, p.box)}${row('배송작업비', '40 ~ 100', 'ship', false, p.ship)}
+        ${sum('작업비', c.wsum)}${sum('매입+작업비 원가', c.cost, 'big')}${row('매입원가율', '40 ~ 50%', 'costR', true, c.markup)}${sum('센터 공급가', c.supply, 'big')}
+        ${row('위플 수수료', '', 'wFee', true, c.wFee)}${sum('센터 정산액', c.settle)}${sum('센터 이익', c.profit)}${sum('센터 이익율', c.rate, 'sum', pct)}${row('PB수수료', '', 'pbFee', true, c.pb)}${sum('셀러제공가', c.seller, 'big')}
+      </tbody></table></div>`;
+  const qtyCtl = (n, i) => `<span class="qty"><button type="button" data-dq="${n}" data-d="-1" aria-label="하나 빼기">−</button><input type="number" min="0" data-q="${n}" value="${i.q}" aria-label="수량"><button type="button" data-dq="${n}" data-d="1" aria-label="하나 더">+</button></span>`;
+  const rmBtn = n => `<button type="button" class="gx" data-rm="${n}" aria-label="빼기">✕</button>`;
+  const itemsTable = (big) => `<div class="tw"><table class="gsn ${big ? 'big' : ''}">${big ? '<thead><tr><th>#</th><th class="l">과자</th><th>개당단가</th><th>수량</th><th>금액</th><th>비중</th><th></th></tr></thead>' : ''}<tbody>${g.items.map((i, n) => { const s = GF.byId[i.s];
+      return s ? `<tr><td class="i">${n + 1}</td><td class="n"><span class="mk">${esc(s.maker)}</span><br>${esc(s.name)}</td><td class="r u">${won(s.unit)}</td><td class="c">${qtyCtl(n, i)}</td><td class="r"><b>${won(s.unit * i.q)}</b></td>${big ? `<td class="r w"><i style="--w:${c.amt ? Math.round(s.unit * i.q / c.amt * 100) : 0}%"></i>${c.amt ? Math.round(s.unit * i.q / c.amt * 100) : 0}%</td>` : ''}<td>${rmBtn(n)}</td></tr>`
+        : `<tr><td class="i">${n + 1}</td><td colspan="${big ? 5 : 4}" class="n neg">과자 목록에서 사라진 과자예요</td><td>${rmBtn(n)}</td></tr>`; }).join('') || `<tr><td class="muted" style="padding:22px;text-align:center" colspan="7">${L === 'c' ? '"+ 과자 담기"를 눌러 과자를 넣어주세요.' : '과자를 검색해서 넣어주세요.'}</td></tr>`}</tbody></table></div>`;
+  const tiles = () => `<div class="gtiles">${g.items.map((i, n) => { const s = GF.byId[i.s]; if (!s) return `<div class="gtile"><span class="neg">사라진 과자</span>${rmBtn(n)}</div>`;
+      return `<div class="gtile">${rmBtn(n)}<span class="mk">${esc(s.maker)}</span><b>${esc(s.name)}</b><span class="hint">${won(s.unit)}원 × ${i.q}</span><div class="bar" style="justify-content:space-between">${qtyCtl(n, i)}<strong>${won(s.unit * i.q)}</strong></div></div>`; }).join('') || '<p class="muted" style="padding:20px">아래 검색바에서 과자를 넣어주세요.</p>'}</div>`;
+  const search = (ph = '과자 검색: 이름이나 제조사 일부 (Enter = 첫 번째 넣기)') => `<input type="search" id="gSq" placeholder="${ph}" value="${esc(GF.sq)}" autocomplete="off">`;
+  const picker = `<div class="gpick">${search()}<div class="mks" id="gMk"></div><div class="gres" id="gRes"></div></div>`;
+  const boxH = `<h3>구성 과자 <span>${c.kinds}종 · ${won(c.qty)}개 · <b>${won(c.amt)}원</b></span></h3>`;
+  let body;
+  if (L === 'a') body = `${kpi}<div class="gla"><div class="gbox">${boxH}${itemsTable(true)}</div>
+      <aside class="gbox gside"><h3>과자 고르기</h3><div class="gpick">${search('과자 검색 (Enter = 넣기)')}<div class="mks" id="gMk"></div><div class="gres list" id="gRes"></div></div></aside></div>
+      <details class="gbox gfold"><summary>원가 계산 보기 · 셀러제공가 ${won(c.seller)}</summary>${cost}</details>`;
+  else if (L === 'b') body = `${kpi}<div class="gbox">${boxH}${tiles()}</div>
+      <div class="gdock"><div class="gpick">${search()}<div class="gres pop" id="gRes"></div><div class="mks hidden" id="gMk"></div></div></div>
+      <details class="gbox gfold"><summary>원가 계산 보기 · 셀러제공가 ${won(c.seller)}</summary>${cost}</details>`;
+  else if (L === 'c') body = `${kpi}<div class="gbox">${boxH.replace('</h3>', '<button type="button" class="btn sm pri" id="gOpenPick">+ 과자 담기</button></h3>')}${itemsTable(true)}</div>
+      <details class="gbox gfold"><summary>원가 계산 보기 · 셀러제공가 ${won(c.seller)}</summary>${cost}</details>
+      <dialog id="gPickDlg" style="width:min(820px,calc(100vw - 24px))"><div class="dlg-h"><h3>과자 담기 · ${esc(g.code)} <span class="hint">${c.kinds}종 ${won(c.qty)}개</span></h3><button type="button" class="btn sm" id="gClosePick">다 담았어요</button></div>${picker}</dialog>`;
+  else if (L === 'd') body = `<div class="gld"><div class="gmain"><div class="gbox">${boxH}<div class="gpick slim">${search('+ 과자 추가: 이름 일부 입력 후 Enter')}<div class="gres pop" id="gRes"></div><div class="mks hidden" id="gMk"></div></div>${itemsTable(true)}</div></div>
+      <aside class="gside2"><div class="gsum"><span>셀러제공가</span><strong>${won(c.seller)}</strong><small>센터 이익 ${won(c.profit)} · ${pct(c.rate)}</small><small>원가 ${won(c.cost)} · 공급가 ${won(c.supply)} · 부업비 ${won(c.curPay)}</small></div>${cost}</aside></div>`;
+  else body = `${kpi}<div class="gcols">${cost}<div class="gbox">${boxH}${itemsTable(false)}${picker}</div></div>`;
+  const keepOpen = $('#gPickDlg')?.open;
+  el.innerHTML = laySeg + head + body;
+  if (L === 'c' && keepOpen) $('#gPickDlg').showModal();
   renderPick();
 }
 function renderPick() {
@@ -1485,7 +1513,10 @@ function renderPick() {
   $('#gMk').innerHTML = `<button type="button" data-mk="" class="${GF.mk ? '' : 'on'}">전체</button>` + Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([m, n]) => `<button type="button" data-mk="${esc(m)}" class="${GF.mk === m ? 'on' : ''}">${esc(m)} <small>${n}</small></button>`).join('');
   const words = GF.sq.trim().toLowerCase().split(/\s+/).filter(Boolean), inSet = new Set(g.items.map(i => i.s));
   const list = GF.snacks.filter(s => (!GF.mk || (s.maker || '기타') === GF.mk) && words.every(w => (s.maker + ' ' + s.name).toLowerCase().includes(w)));
-  GF.res = list.slice(0, 80); GF.hl = Math.min(GF.hl, Math.max(0, GF.res.length - 1));
+  const pop = el.classList.contains('pop');
+  if (pop) { el.classList.toggle('hidden', !words.length); if (!words.length) { GF.res = []; el.innerHTML = ''; return; } }
+  GF.res = list.slice(0, pop ? 8 : 80); GF.hl = Math.min(GF.hl, Math.max(0, GF.res.length - 1));
+  if (pop) { el.innerHTML = GF.res.map((s, i) => `<button type="button" data-add="${s.id}" class="${inSet.has(s.id) ? 'in' : ''} ${i === GF.hl ? 'hl' : ''}"><span>${esc(s.name)}<small>${esc(s.maker)}</small></span><b>${won(s.unit)}원</b></button>`).join('') + (!list.length ? '<p class="hint" style="margin:6px 10px">찾는 과자가 없어요.</p>' : list.length > 8 ? `<p class="hint" style="margin:6px 10px">${won(list.length)}개 중 8개. 더 입력해 주세요.</p>` : ''); return; }
   el.innerHTML = GF.res.map((s, i) => `<button type="button" data-add="${s.id}" class="${inSet.has(s.id) ? 'in' : ''} ${i === GF.hl && words.length ? 'hl' : ''}"><span>${esc(s.name)}<small>${esc(s.maker)} · ${won(s.per)}입</small></span><b>${won(s.unit)}원</b></button>`).join('')
     + (list.length > 80 ? `<p class="hint" style="grid-column:1/-1;margin:4px 0">${won(list.length)}개 중 80개만 보여요. 검색어를 더 넣어주세요.</p>` : '') + (!list.length ? '<p class="hint" style="grid-column:1/-1;margin:4px 0">찾는 과자가 없어요.</p>' : '');
 }
@@ -1494,11 +1525,15 @@ function gDirty(g, now) { $('#gSave') && ($('#gSave').textContent = '저장 중�
 const gCur = () => GF.gifts.find(x => x.code === GF.sel);
 function gRefresh(keepFocus) { const a = document.activeElement, id = a?.id, dp = a?.dataset?.p, dq = a?.dataset?.q; renderGiftDetail(); renderGiftList();
   if (keepFocus) { const t = id ? $('#' + id) : dp ? $(`[data-p="${dp}"]`) : dq != null ? $(`[data-q="${dq}"]`) : null; if (t) { t.focus(); if (t.setSelectionRange && t.type !== 'number') t.setSelectionRange(t.value.length, t.value.length); } } }
-function gAddSnack(id) { const g = gCur(); if (!g) return; const it = g.items.find(i => i.s === id); if (it) it.q++; else g.items.push({ s: id, q: 1 }); gDirty(g); gRefresh(true); }
+function gAddSnack(id) { const g = gCur(); if (!g) return; const it = g.items.find(i => i.s === id); if (it) it.q++; else g.items.push({ s: id, q: 1 }); if (GF.lay === 'b' || GF.lay === 'd') { GF.sq = ''; GF.hl = 0; } gDirty(g); gRefresh(true); }
 
 $('#v-gift').addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.g != null) { GF.sel = t.dataset.g; GF.sq = ''; GF.hl = 0; renderGiftList(); renderGiftDetail(); return; }
+  if (t.dataset.g != null) { GF.sel = t.dataset.g; GF.sq = ''; GF.hl = 0; GF.back = ''; renderGiftList(); renderGiftDetail(); return; }
+  if (t.dataset.lay) { GF.lay = t.dataset.lay; localStorage.setItem('cs.glay', GF.lay); GF.sq = ''; GF.hl = 0; renderGiftDetail(); return; }
+  if (t.id === 'gBack') { location.hash = '#' + GF.back; return; }
+  if (t.id === 'gOpenPick') { $('#gPickDlg').showModal(); $('#gSq')?.focus(); return; }
+  if (t.id === 'gClosePick') { $('#gPickDlg').close(); return; }
   if (t.dataset.add) { gAddSnack(+t.dataset.add); return; }
   if (t.dataset.mk != null) { GF.mk = t.dataset.mk; GF.hl = 0; renderPick(); return; }
   const g = gCur();
@@ -1673,7 +1708,7 @@ function gv4(L) {
 for (const v of Object.keys(GVS)) {
   const sec = $('#v-' + v);
   sec.addEventListener('click', e => {
-    const ed = e.target.closest('[data-gvedit]'); if (ed) { GF.sel = ed.dataset.gvedit; GF.sq = ''; location.hash = '#gift'; return; }
+    const ed = e.target.closest('[data-gvedit]'); if (ed) { GF.sel = ed.dataset.gvedit; GF.sq = ''; GF.back = v; location.hash = '#gift'; setTimeout(() => window.scrollTo(0, 0)); return; }
     const tr = e.target.closest('[data-gvopen]'); if (tr) { const k = tr.dataset.gvopen; GV.open.has(k) ? GV.open.delete(k) : GV.open.add(k); renderGv(v); }
   });
   sec.addEventListener('input', e => { const k = e.target.dataset.gv; if (k !== 'q') return; GV.q = e.target.value; const pos = e.target.selectionStart; renderGv(v); const t = sec.querySelector('[data-gv="q"]'); t.focus(); t.setSelectionRange(pos, pos); });
