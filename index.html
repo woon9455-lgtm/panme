@@ -744,7 +744,7 @@ function fold(t, tag) {
     c += n; }
   for (const tr of [...t.tHead.rows].slice(1).concat([...t.querySelectorAll('tbody tr, tfoot tr')])) { let i = 0; for (const td of tr.cells) { if (td.colSpan === 1 && hide.has(i)) td.style.display = 'none'; i += td.colSpan; } }
 }
-// 앞쪽 열 틀고정: 표 왼쪽 n개 열(선택·사진·센터명·제품코드·상품명)은 가로로 밀어도 그 자리에 남음
+// 앞쪽 열 틀고정: 표 왼쪽 n개 열(선택·사진·센터명·제품코드·상품명·카테고리)은 가로로 밀어도 그 자리에 남음
 function freeze(box, n) {
   const t = box && box.querySelector('table'); if (!t) return;
   const set = () => { const hr = t.tHead.rows[t.tHead.rows.length - 1], lefts = []; let x = 0;
@@ -938,7 +938,7 @@ function renderProducts() {
   $('#imgInfo').textContent = `${scopeLabel()} · 상품 ${won(all.length)}개 · 사진 연결 ${won(linked)}개` + (ADM() ? ` · 이미지주소 ${won(ni)}개 보유` : '');
   const per = 50, pages = Math.max(1, Math.ceil(list.length / per)); ui.ppage = Math.min(ui.ppage, pages);
   const v = list.slice((ui.ppage - 1) * per, ui.ppage * per);
-  $('#ptbl').innerHTML = list.length ? `<table><thead><tr><th class="grp" colspan="5"></th><th class="grp"></th><th class="grp g1 vs" colspan="4">매입</th><th class="grp g5 vs" colspan="4">작업비</th><th class="grp vs"></th><th class="grp g2 vs" colspan="2">센터</th><th class="grp g6 vs" colspan="3">센터 실정산</th><th class="grp vs"></th></tr>
+  $('#ptbl').innerHTML = list.length ? `<table><thead><tr><th class="grp" colspan="6"></th><th class="grp g1 vs" colspan="4">매입</th><th class="grp g5 vs" colspan="4">작업비</th><th class="grp vs"></th><th class="grp g2 vs" colspan="2">센터</th><th class="grp g6 vs" colspan="3">센터 실정산</th><th class="grp vs"></th></tr>
   <tr><th class="ck"><input type="checkbox" id="pAll" aria-label="이 페이지 모두 선택" ${v.length && v.every(p => ui.psel.has(p.key)) ? 'checked' : ''}></th><th>사진</th>${P('센터명', 'center')}${P('제품코드', 'code')}${P('상품명', 'name')}${P('카테고리', 'cat')}${P('포장재원가', 'pkg', 'g1 vs')}${P('라벨+상정보', 'fee', 'g1')}${P('구성품금액', 'comp', 'g1')}${P('매입원가합', 'sum', 'g1 sumc')}${P('시스템부업비', 'work', 'g5 vs')}${P('카톤비', 'box', 'g5')}${P('배송작업비', 'ship', 'g5')}${P('작업비합', 'wsum', 'g5 sumc')}${P('총 매입원가', 'cost', 'sumc tot vs')}${P('센터정산가', 'settle', 'g2 vs')}${P('센터이익율', 'rate', 'g2')}${P('실부업비', 'pay', 'g6 vs')}${P('부업비차액', 'diff', 'g6')}${P('실이익율', 'rrate', 'g6')}<th class="vs"></th></tr></thead>
   <tbody>${v.map(p => { const u = unit(p), ok = u.hasCost, d = x => ok ? won(x) : '<span class="muted">–</span>';
     const e = (f, html, c = '') => `<td class="ed ${c}" data-k="${esc(p.key)}" data-f="${f}" tabindex="-1">${html}</td>`, z = f => num(p[f]) ? won(p[f]) : '<span class="muted">–</span>';
@@ -946,7 +946,7 @@ function renderProducts() {
     : `<div class="empty"><strong>${all.length ? '조건에 맞는 상품이 없습니다' : esc(scopeLabel()) + '에 등록된 상품이 없습니다'}</strong>${all.length ? '' : '엑셀 양식에 맞춰 올리거나 개별 등록을 눌러주세요. 판매현황 엑셀을 올릴 때 자동 등록할 수도 있어요.'}</div>`;
   $('#pg2').innerHTML = pager(pages, ui.ppage, 'p2');
   selBar();
-  vlines($('#ptbl table')); fold($('#ptbl table'), 'p'); freeze($('#ptbl'), 5); rail($('#ptbl'));
+  vlines($('#ptbl table')); fold($('#ptbl table'), 'p'); freeze($('#ptbl'), 6); rail($('#ptbl'));
 }
 // 센터 선택 아래 카테고리 표: 대분류 | 중분류 | 소분류. 누르면 그 카테고리 상품만 보임
 function renderCatBox(all, el = $('#catBox'), sel = ui.pcat) {
