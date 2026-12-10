@@ -298,6 +298,17 @@ export async function onRequest(ctx) {
       return json({ ok: true, ...r });
     }
 
+    // 과자 하나씩 지우기 (본사만). 어느 센터든 구성에 쓰이고 있는 과자는 남겨둠
+    if (path === 'gift/snacks/delete' && m === 'POST') {
+      if (!me.admin) return err('과자 목록은 본사 관리자만 바꿀 수 있습니다.', 403);
+      const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map(i => parseInt(i, 10)).filter(i => i > 0))].slice(0, 5000);
+      const used = new Set();
+      for (const g of (await env.DB.prepare('SELECT items FROM gifts').all()).results) for (const i of JSON.parse(g.items || '[]')) used.add(i.s);
+      const del = ids.filter(i => !used.has(i)), st = env.DB.prepare('DELETE FROM snacks WHERE id = ?');
+      await batch(env.DB, del.map(i => st.bind(i)));
+      return json({ ok: true, deleted_ids: del, kept_ids: ids.filter(i => used.has(i)) });
+    }
+
     /* ---------- 본사 전용 ---------- */
     if (!me.admin) return err('본사 관리자만 할 수 있습니다.', 403);
     if (path === 'images' && m === 'PUT') {

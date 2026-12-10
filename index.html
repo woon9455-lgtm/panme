@@ -576,6 +576,7 @@ th.ck,td.ck{width:38px;text-align:center;padding-left:8px;padding-right:4px}td.c
 <dialog id="snDlg" style="width:min(980px,calc(100vw - 24px))"><form method="dialog">
   <div class="dlg-h"><h3>과자 목록 <span class="hint" id="snCnt"></span></h3><button class="btn sm" value="cancel">닫기</button></div>
   <div class="card-b bar"><input type="search" id="snQ" placeholder="과자명·제조사 검색" class="grow" style="max-width:320px"><span class="hint grow" id="snHint"></span><button type="button" class="btn adm" id="snUp">과자 탭 엑셀로 바꾸기</button></div>
+  <div id="snSel" class="selbar hidden" style="margin:0 20px 10px"><span id="snSelTxt"></span><button type="button" class="btn sm dan" id="snSelDel">선택한 과자 삭제</button><button type="button" class="btn sm" id="snSelClear">선택 풀기</button></div>
   <div class="tw" id="snTbl" style="max-height:62vh;overflow:auto"></div>
 </form></dialog>
 <div class="toast" id="toast"></div>
@@ -1432,7 +1433,7 @@ document.addEventListener('mouseout', e => { if (zEl && e.target.classList?.cont
 /* ---------- 답례품 구성 ---------- */
 // 코드 하나 = 위쪽 원가 계산(답례점검 시트의 한 열과 같은 식) + 아래쪽 구성 과자. 과자는 본사가 올린 과자 목록에서 검색해서 넣음
 const G0 = { base: 0, subR: .1, snackR: .1, label: 40, workR: 30, box: 100, ship: 200, costR: .45, wFee: .088, pbFee: .088 };
-let GF = { cid: null, snacks: [], byId: {}, gifts: [], sel: '', q: '', sq: '', mk: '', loading: false, hl: 0 };
+let GF = { cid: null, snacks: [], byId: {}, snSel: new Set(), gifts: [], sel: '', q: '', sq: '', mk: '', loading: false, hl: 0 };
 const gParam = g => ({ ...G0, ...(g.params || {}) });
 function gCalc(g) {
   const p = gParam(g); let qty = 0, amt = 0, kinds = 0, miss = 0;
@@ -1611,8 +1612,28 @@ function renderSnackDlg() { const q = $('#snQ').value.trim().toLowerCase(), list
   const dup = {}; for (const s of GF.snacks) dup[s.name] = (dup[s.name] || 0) + 1;
   $('#snCnt').textContent = `${won(GF.snacks.length)}종`;
   const nd = Object.values(dup).filter(n => n > 1).length; $('#snHint').textContent = nd ? `이름이 같은 과자 ${nd}개가 있어요 (빨간 글씨). 가격이 다르면 이름을 다르게 해두면 헷갈리지 않아요.` : '개당금액 = 올림((매입금액+배송비) ÷ 입수량)';
-  $('#snTbl').innerHTML = list.length ? `<table><thead><tr><th>제조/유통사</th><th>상품명</th><th>매입금액</th><th>배송비</th><th>입수량</th><th>개당금액</th></tr></thead><tbody>${list.map(s => `<tr><td class="c">${esc(s.maker)}</td><td class="l ${dup[s.name] > 1 ? 'neg' : ''}">${esc(s.name)}</td><td>${won(s.buy)}</td><td>${won(s.ship)}</td><td>${won(s.per)}</td><td><b>${won(s.unit)}</b></td></tr>`).join('')}</tbody></table>`
-    : `<div class="empty"><strong>과자가 없어요</strong>${ADM() ? '"과자 탭 엑셀로 바꾸기"로 답례점검 파일을 넣어주세요.' : '본사에서 과자 목록을 올려야 해요.'}</div>`; }
+  const adm = ADM(); for (const id of [...GF.snSel]) if (!GF.byId[id]) GF.snSel.delete(id);
+  $('#snTbl').innerHTML = list.length ? `<table><thead><tr>${adm ? `<th class="ck"><input type="checkbox" id="snAll" aria-label="보이는 과자 모두 선택" ${list.every(s => GF.snSel.has(s.id)) ? 'checked' : ''}></th>` : ''}<th>제조/유통사</th><th>상품명</th><th>매입금액</th><th>배송비</th><th>입수량</th><th>개당금액</th>${adm ? '<th></th>' : ''}</tr></thead><tbody>${list.map(s => `<tr class="${GF.snSel.has(s.id) ? 'picked' : ''}">${adm ? `<td class="ck"><input type="checkbox" data-snsel="${s.id}" aria-label="${esc(s.name)} 선택" ${GF.snSel.has(s.id) ? 'checked' : ''}></td>` : ''}<td class="c">${esc(s.maker)}</td><td class="l ${dup[s.name] > 1 ? 'neg' : ''}">${esc(s.name)}</td><td>${won(s.buy)}</td><td>${won(s.ship)}</td><td>${won(s.per)}</td><td><b>${won(s.unit)}</b></td>${adm ? `<td class="c"><button type="button" class="btn sm dan" data-sndel="${s.id}">삭제</button></td>` : ''}</tr>`).join('')}</tbody></table>`
+    : `<div class="empty"><strong>과자가 없어요</strong>${ADM() ? '"과자 탭 엑셀로 바꾸기"로 답례점검 파일을 넣어주세요.' : '본사에서 과자 목록을 올려야 해요.'}</div>`;
+  const n = GF.snSel.size; $('#snSel').classList.toggle('hidden', !adm || !n); $('#snSelTxt').textContent = `${won(n)}종 선택했어요.`; }
+// 과자 삭제 (본사만). 어느 센터든 구성에 쓰이고 있는 과자는 서버가 남겨둠
+async function delSnacks(ids) {
+  const L = ids.map(id => GF.byId[id]).filter(Boolean); if (!L.length) return;
+  const names = L.slice(0, 5).map(s => `${s.maker ? s.maker + ' · ' : ''}${s.name}`).join('\n');
+  if (!await ask(L.length > 1 ? '선택한 과자 삭제' : '과자 삭제', `${L.length > 1 ? won(L.length) + '종을' : '이 과자를'} 과자 목록에서 지울까요?\n${names}${L.length > 5 ? `\n… 외 ${won(L.length - 5)}종` : ''}\n\n모든 센터가 같은 목록을 써요. 답례품 구성에 들어가 있는 과자는 지우지 않고 남겨요.`, '삭제')) return;
+  try { const r = await api('gift/snacks/delete', 'POST', { ids: L.map(s => s.id) });
+    const gone = new Set(r.deleted_ids || []); GF.snacks = GF.snacks.filter(s => !gone.has(s.id)); for (const id of gone) delete GF.byId[id]; for (const s of L) GF.snSel.delete(s.id);
+    const kept = (r.kept_ids || []).map(id => GF.byId[id]?.name).filter(Boolean);
+    toast(`${won(gone.size)}종을 지웠어요.${kept.length ? ` 구성에 쓰이는 ${kept.length}종은 남겼어요: ${kept.slice(0, 3).join(', ')}${kept.length > 3 ? ' 등' : ''}` : ''}`);
+    renderSnackDlg(); if (typeof renderGift === 'function') renderGift();
+  } catch (err) { toast('삭제하지 못했어요: ' + err.message); }
+}
+$('#snTbl').addEventListener('change', e => { const t = e.target;
+  if (t.id === 'snAll') { for (const c of $('#snTbl').querySelectorAll('input[data-snsel]')) t.checked ? GF.snSel.add(+c.dataset.snsel) : GF.snSel.delete(+c.dataset.snsel); renderSnackDlg(); return; }
+  if (t.dataset.snsel) { t.checked ? GF.snSel.add(+t.dataset.snsel) : GF.snSel.delete(+t.dataset.snsel); renderSnackDlg(); } });
+$('#snTbl').addEventListener('click', e => { const b = e.target.closest('[data-sndel]'); if (b) delSnacks([+b.dataset.sndel]); });
+$('#snSelDel').onclick = () => delSnacks([...GF.snSel]);
+$('#snSelClear').onclick = () => { GF.snSel.clear(); renderSnackDlg(); };
 $('#gSnBtn').onclick = async () => { if (GF.cid == null && !needPick()) await loadGift(); else if (needPick() && !GF.snacks.length) { try { const r = await api('gift'); GF.snacks = r.snacks; GF.byId = Object.fromEntries(r.snacks.map(s => [s.id, s])); } catch (e) {} } renderSnackDlg(); $('#snDlg').showModal(); };
 $('#snQ').oninput = renderSnackDlg;
 $('#snUp').onclick = () => { GF.only = 'snacks'; $('#gFile').value = ''; $('#gFile').click(); };
