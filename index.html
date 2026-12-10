@@ -426,7 +426,7 @@ const today = new Date(), thisYM = `${today.getFullYear()}-${String(today.getMon
 
 let D = null;        // 서버 원본
 let ME = null;       // 로그인한 사람
-let S = { settings: { rate: 5, aov: 30000 }, products: {}, sales: {}, images: {} };   // 현재 범위로 만든 화면용 데이터
+let S = { settings: { rate: 5, aov: 30000 }, products: {}, images: {} };   // 현재 범위로 만든 화면용 데이터
 let CEN = {};
 const ADM = () => ME.admin && !ui.viewAs;        // id -> 센터
 let ui = { unit: 'month', from: '', to: '', focus: '', q: '', page: 1, pq: '', pf: 'done', ppage: 1, sort: { k: 'settle', d: -1 }, psort: { k: 'code', d: 1 }, metric: 'settle', psel: new Set(), viewAs: 0, scope: { t: 'center', v: localStorage.getItem('cs.center') || '' }, year: '', recent: null };
@@ -467,7 +467,7 @@ $('#logout').onclick = async () => { try { await api('logout', 'POST'); } catch 
 
 /* ---------- 데이터 ---------- */
 async function reload() {
-  D = await api('data'); ME = D.me;
+  D = await api('data'); ME = D.me; scFail = '';
   CEN = Object.fromEntries(D.centers.map(c => [c.id, c]));
   S.settings = { rate: D.settings.rate != null ? num(D.settings.rate) : 5, aov: D.settings.aov != null ? num(D.settings.aov) : 30000 };
   S.images = Object.fromEntries(D.images.map(i => [i.code, i.url]));
@@ -482,8 +482,30 @@ const pickMsg = () => `<div class="empty"><strong>위에서 센터를 먼저 골
 function build() {
   const P = {}, SA = {};
   for (const p of D.products) if (inScope(p.center_id)) { const k = p.center_id + '|' + p.code; P[k] = { ...p, key: k, cid: p.center_id, center: CEN[p.center_id]?.name || '' }; }
-  for (const r of D.sales) if (inScope(r.center_id)) { const o = SA[r.ym] || (SA[r.ym] = { rows: {} }); const k = r.center_id + '|' + r.code; o.rows[k] = (o.rows[k] || 0) + r.qty; }
-  S.products = P; S.sales = SA;
+  S.products = P;
+}
+/* ---------- 판매: 고른 기간만 서버에서 받기 ----------
+   처음 열 때 모든 판매를 받지 않고, 화면에 필요한 달(고른 기간 + 비교용 직전 기간)만 /api/sales 로 받음.
+   받은 달은 센터·월별로 보관하고, 그 달 파일을 다시 올리거나 지우면(올린 시각이 바뀌면) 그 달만 다시 받음. */
+const SC = {};   // 'cid|ym' -> { at: 올린 시각, rows: { 'cid|code': 수량 } }
+let scBusy = '', scFail = '';
+const monthsOf = cid => cid ? D.uploads.filter(u => u.center_id === cid && u.items > 0).map(u => u.ym).sort() : [];
+const upAt = (cid, ym) => D.uploads.find(u => u.center_id === cid && u.ym === ym)?.uploaded_at || '';
+const cached = (cid, ym) => { const c = SC[cid + '|' + ym]; return !!c && c.at === upAt(cid, ym); };
+function dropSales(cid) { for (const k of Object.keys(SC)) if (k.startsWith(cid + '|')) delete SC[k]; }
+async function loadSales(cid, yms) {
+  const miss = yms.filter(ym => !cached(cid, ym)).sort(); if (!miss.length) return;
+  const from = miss[0], to = miss[miss.length - 1], sig = cid + '|' + from + '|' + to;
+  if (scFail && scFail !== sig) scFail = '';
+  if (scBusy === sig || scFail === sig) return;
+  scBusy = sig;
+  try {
+    const r = await api(`sales?center=${cid}&from=${from}&to=${to}`), got = {};
+    for (const x of r.rows) { const o = got[x.ym] || (got[x.ym] = {}), k = cid + '|' + x.code; o[k] = (o[k] || 0) + x.qty; }
+    for (const ym of monthsOf(cid)) if (ym >= from && ym <= to) SC[cid + '|' + ym] = { at: upAt(cid, ym), rows: got[ym] || {} };
+  } catch (e) { scFail = sig; toast('판매 자료를 받지 못했습니다: ' + e.message); }
+  finally { if (scBusy === sig) scBusy = ''; }
+  if (ME && !$('#v-sales').classList.contains('hidden')) renderSales();
 }
 const scopeCenter = () => !ME.admin ? ME.id : ui.viewAs ? +ui.viewAs : (ui.scope.t === 'center' && CEN[ui.scope.v] ? +ui.scope.v : null);
 const scopeLabel = () => { const c = scopeCenter(); return c ? (CEN[c]?.name || ME.name) : '센터 미선택'; };
@@ -522,10 +544,12 @@ function addTo(acc, p, qty) {
   if (u.hasCost && u.paySet) { acc.pay += u.pay * qty; acc.pWork += u.work * qty; acc.realProfit += u.realProfit * qty; acc.pSettle += u.settle * qty; acc.pQty += qty; }
 }
 const zero = () => ({ qty: 0, pkg: 0, fee: 0, comp: 0, sum: 0, work: 0, box: 0, ship: 0, wsum: 0, cost: 0, settle: 0, profit: 0, cSettle: 0, cQty: 0, pay: 0, pWork: 0, realProfit: 0, pSettle: 0, pQty: 0, noCost: new Set(), missing: new Set() });
-function periodRows() {
+const pkey = ym => ui.unit === 'year' ? ym.slice(0, 4) : ym;
+// want: 필요한 기간(월 또는 연도) 묶음. 받아 둔 달의 판매만 기간별로 합침
+function periodRows(cid, want) {
   const out = {};
   const sc = ui.scat || '', ok = c => !sc || (S.products[c] && inCat(S.products[c], sc));  // 판매현황 카테고리로 거르기
-  for (const [k, v] of Object.entries(S.sales)) { const key = ui.unit === 'year' ? k.slice(0, 4) : k; const o = out[key] || (out[key] = {}); for (const [c, q] of Object.entries(v.rows)) if (ok(c)) o[c] = (o[c] || 0) + q; }
+  for (const ym of monthsOf(cid)) { const key = pkey(ym); if (!want.has(key)) continue; const o = out[key] || (out[key] = {}), v = SC[cid + '|' + ym]; if (v) for (const [c, q] of Object.entries(v.rows)) if (ok(c)) o[c] = (o[c] || 0) + q; }
   return out;
 }
 const label = k => ui.unit === 'year' ? k + '년' : k.slice(0, 4) + '.' + k.slice(5);
@@ -583,7 +607,7 @@ document.addEventListener('click', e => { const th = e.target.closest('th[data-f
 /* ---------- 판매현황 ---------- */
 function renderSales() {
   { const allP = Object.values(S.products); if (ui.scat && !allP.some(p => inCat(p, ui.scat))) ui.scat = ''; if (needPick()) { $('#sCatBox').classList.add('hidden'); } else renderCatBox(allP, $('#sCatBox'), ui.scat); }
-  const all = periodRows(), keys = Object.keys(all).sort();
+  const cid0 = needPick() ? null : scopeCenter(), months = monthsOf(cid0), keys = [...new Set(months.map(pkey))].sort();
   for (const b of $('#unitSeg').children) b.classList.toggle('on', b.dataset.u === ui.unit);
   const opts = keys.map(k => `<option value="${esc(k)}">${esc(label(k))}</option>`).join('');
   $('#from').innerHTML = opts; $('#to').innerHTML = opts;
@@ -602,9 +626,20 @@ function renderSales() {
     $('#tbl').innerHTML = `<div class="empty"><strong>${esc(scopeLabel())}의 판매 자료가 아직 없습니다</strong>판매 업로드에서 월별 판매현황 엑셀을 올려주세요.<br><br><a class="btn pri" href="#upload">판매 업로드로 가기</a></div>`;
     return;
   }
-  const per = {}, tot = zero();
+  // 고른 기간 + 비교용 직전 기간의 달만 필요. 아직 안 받은 달이 있으면 받고 나서 다시 그림
+  const i0 = keys.indexOf(sel[0]), prevKeys = keys.slice(Math.max(0, i0 - sel.length), i0), want = new Set([...sel, ...prevKeys]);
+  const needM = months.filter(ym => want.has(pkey(ym)));
+  if (needM.some(ym => !cached(cid0, ym))) {
+    loadSales(cid0, needM);
+    $('#kpis').innerHTML = ''; $('#chart').innerHTML = ''; $('#legend').innerHTML = ''; $('#chartT').textContent = ''; $('#costNote').classList.add('hidden'); $('#pg1').innerHTML = '';
+    $('#rngT').textContent = scopeLabel() + ' · 판매 자료 불러오는 중…';
+    $('#tbl').innerHTML = scFail ? `<div class="empty"><strong>판매 자료를 받지 못했습니다</strong><br><button class="btn pri" id="scRetry">다시 받기</button></div>` : '<div class="empty"><strong>판매 자료를 불러오는 중입니다…</strong></div>';
+    const rb = $('#scRetry'); if (rb) rb.onclick = () => { scFail = ''; renderSales(); };
+    return;
+  }
+  const all = periodRows(cid0, want), per = {}, tot = zero();
   for (const k of sel) { const a = per[k] = zero(); for (const [c, q] of Object.entries(all[k])) { const p = S.products[c]; if (p) { addTo(a, p, q); addTo(tot, p, q); } else { a.qty += q; tot.qty += q; a.missing.add(c); tot.missing.add(c); } } }
-  const i0 = keys.indexOf(sel[0]), prevKeys = keys.slice(Math.max(0, i0 - sel.length), i0), prev = zero();
+  const prev = zero();
   for (const k of prevKeys) for (const [c, q] of Object.entries(all[k])) { const p = S.products[c]; if (p) addTo(prev, p, q); else prev.qty += q; }
   const ch = (a, b) => { if (!prevKeys.length || !b) return '<small>직전 기간 자료 없음</small>'; const r = a / b - 1; return `<small class="${r >= 0 ? 'up' : 'down'}">${r >= 0 ? '▲' : '▼'} ${Math.abs(r * 100).toFixed(1)}%</small> <small>직전 기간 대비</small>`; };
   const anyCost = tot.cQty > 0, rng = sel.length > 1 ? `${label(sel[0])} ~ ${label(sel[sel.length - 1])}` : label(sel[0]);
@@ -996,7 +1031,7 @@ $('#upBody').onclick = async e => {
   if (t.dataset.back) { ui.year = ''; renderUpload(); return; }
   if (t.dataset.up) { upYM = t.dataset.up; $('#sFile').click(); return; }
   if (t.dataset.bulk) { $('#yFile').click(); return; }
-  if (t.dataset.del) { const ym = t.dataset.del, cid = scopeCenter(); if (await ask('월 자료 삭제', `${CEN[cid]?.name} ${ym} 판매 자료를 지울까요?`, '삭제')) { try { await api('sales/' + ym + '?center=' + cid, 'DELETE'); await reload(); renderAll(); toast('삭제했습니다.'); } catch (err) { toast(err.message); } } }
+  if (t.dataset.del) { const ym = t.dataset.del, cid = scopeCenter(); if (await ask('월 자료 삭제', `${CEN[cid]?.name} ${ym} 판매 자료를 지울까요?`, '삭제')) { try { await api('sales/' + ym + '?center=' + cid, 'DELETE'); dropSales(cid); await reload(); renderAll(); toast('삭제했습니다.'); } catch (err) { toast(err.message); } } }
 };
 function parseMonth(wb, ym) {
   for (const rows of grid(wb)) {
@@ -1055,6 +1090,7 @@ $('#yFile').onchange = async e => {
     await syncCats(cid, Object.fromEntries(Object.entries(r.items).map(([c, it]) => [c, it.cat])));
     let done = 0;
     for (const ym of yms) { toast(`${ym} 올리는 중… (${done + 1}/${yms.length})`); await api('sales/' + ym, 'PUT', { center_id: cid, filename: f.name, rows: r.months[ym] }); done++; }
+    dropSales(cid);
     await reload(); renderAll(); toast(`${yms.length}개월 판매 자료를 등록했습니다.`);
   } catch (err) { await reload().catch(() => {}); renderAll(); toast('올리지 못했습니다: ' + err.message); }
 };
@@ -1070,7 +1106,7 @@ $('#sFile').onchange = async e => {
     if (!ok) return;
     if (miss.length) await api('products', 'PUT', { center_id: cid, items: miss.map(c => { const it = r.items[c]; return { code: c, name: it.name, img: S.images[c] || '', cat: it.cat || '', supply: it.tq ? Math.round(it.sup / it.tq) : 0, settle: it.tq ? Math.round(it.cen / it.tq) : 0 }; }) });
     await syncCats(cid, Object.fromEntries(Object.entries(r.items).map(([c, it]) => [c, it.cat])));
-    await api('sales/' + ym, 'PUT', { center_id: cid, filename: f.name, rows: r.rows });
+    await api('sales/' + ym, 'PUT', { center_id: cid, filename: f.name, rows: r.rows }); dropSales(cid);
     await reload(); renderAll(); toast(`${ym} 판매 자료를 ${exists ? '바꿨습니다' : '등록했습니다'}.`);
   } catch (err) { toast('올리지 못했습니다: ' + err.message); }
 };

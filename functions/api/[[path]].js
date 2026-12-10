@@ -162,9 +162,9 @@ export async function onRequest(ctx) {
     if (path === 'data' && m === 'GET') {
       const where = me.admin ? '' : ' WHERE center_id = ?', b = me.admin ? [] : [me.id];
       const q = (sql) => env.DB.prepare(sql + where).bind(...b).all().then(r => r.results);
-      const [products, sales, uploads, settings, images, centers, members] = await Promise.all([
+      // 판매(sales)는 여기서 읽지 않음: 화면이 고른 기간만 /api/sales 로 따로 받아감 (D1 읽기 줄이기)
+      const [products, uploads, settings, images, centers, members] = await Promise.all([
         q('SELECT center_id, code, name, img, cat, pkg, comp, fee, work, box, ship, pay, supply, settle FROM products'),
-        q('SELECT center_id, ym, code, qty FROM sales'),
         q('SELECT center_id, ym, filename, items, qty, uploaded_at FROM uploads'),
         env.DB.prepare("SELECT key, value FROM settings WHERE key NOT LIKE 'admin_%' AND key <> 'schema_v'").all().then(r => r.results),
         env.DB.prepare('SELECT code, url FROM images').all().then(r => r.results),
@@ -172,7 +172,7 @@ export async function onRequest(ctx) {
           : Promise.resolve([{ id: me.id, name: me.name, brand: me.brand, category: me.category, status: 'active' }]),
         me.admin ? env.DB.prepare('SELECT id, login, name, center_id, status, created_at FROM members ORDER BY id').all().then(r => r.results) : Promise.resolve([]),
       ]);
-      return json({ me: { admin: me.admin, id: me.id, name: me.name, login: me.login || '' }, products, sales, uploads, settings: Object.fromEntries(settings.map(s => [s.key, s.value])), images, centers, members });
+      return json({ me: { admin: me.admin, id: me.id, name: me.name, login: me.login || '' }, products, uploads, settings: Object.fromEntries(settings.map(s => [s.key, s.value])), images, centers, members });
     }
 
     /* ---------- 상품 ---------- */
@@ -200,6 +200,15 @@ export async function onRequest(ctx) {
       const cid = target(me, url); if (!cid) return err('센터를 골라주세요.');
       await env.DB.prepare('DELETE FROM products WHERE center_id = ? AND code = ?').bind(cid, decodeURIComponent(path.slice(9))).run();
       return json({ ok: true });
+    }
+
+    /* ---------- 기간 판매 조회: 한 센터의 from~to 달만 (기본키 center_id, ym 범위로 읽어서 필요한 줄만 읽음) ---------- */
+    if (path === 'sales' && m === 'GET') {
+      const cid = target(me, url); if (!cid) return err('센터를 골라주세요.');
+      const from = url.searchParams.get('from') || '', to = url.searchParams.get('to') || '';
+      if (!YM.test(from) || !YM.test(to) || from > to) return err('기간 형식이 잘못됐습니다.');
+      const rows = (await env.DB.prepare('SELECT ym, code, qty FROM sales WHERE center_id = ? AND ym BETWEEN ? AND ?').bind(cid, from, to).all()).results;
+      return json({ center_id: cid, from, to, rows });
     }
 
     /* ---------- 월별 판매 (센터·월마다 파일 1개, 다시 올리면 덮어쓰기) ---------- */
